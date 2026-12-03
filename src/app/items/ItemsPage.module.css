@@ -3,6 +3,18 @@
   padding-top: clamp(30px, 5vw, 64px);
 }
 
+.searchFilterLoading {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  min-height: 100svh;
+  background: var(--paper);
+}
+
+.searchFilterLoading :global(.route-loading-content) {
+  min-height: 100%;
+}
+
 .itemsPage :global(.search-controls) {
   margin-bottom: clamp(18px, 3vw, 30px);
 }
