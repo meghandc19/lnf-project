@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
 import { checkRateLimit, hashRateLimitKey, rateLimitResponse } from "@/lib/security/rate-limit";
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
   if (!limit.allowed) return rateLimitResponse(limit.retryAfterMs);
 
   const existing = await prisma.user.findFirst({
-    where: { phoneNumber },
+    where: { phoneNumber: { in: [phoneNumber, `+91${phoneNumber}`] } },
     select: { id: true },
   });
   if (existing) {
@@ -34,5 +35,18 @@ export async function POST(request: Request) {
     );
   }
 
-  return Response.json({ success: true, message: "Phone validated." });
+  const challengeToken = crypto.randomBytes(32).toString("hex");
+  const identifier = `signup-phone-otp:${phoneNumber}`;
+  await prisma.$transaction(async (tx) => {
+    await tx.verification.deleteMany({ where: { identifier } });
+    await tx.verification.create({
+      data: {
+        identifier,
+        value: JSON.stringify({ purpose: "signup", challengeToken, phoneNumber }),
+        expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+      },
+    });
+  });
+
+  return Response.json({ success: true, message: "Phone validated.", challengeToken });
 }

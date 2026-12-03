@@ -6,6 +6,7 @@ import { requireActiveUser } from "@/lib/auth/guards";
 import { handleApiError } from "@/lib/api/handle-error";
 import { indianPhoneSchema, normalizeIndianPhone } from "@/lib/validation/common";
 import { verifyWidgetAccessToken } from "@/lib/auth/sms";
+import { matchesOtpIntent } from "@/lib/auth/otp-intent";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
 import {
   checkRateLimit,
@@ -78,6 +79,21 @@ export async function POST(request: Request) {
   }
 
   try {
+    const identifier = `account-phone-verify:${user.id}`;
+    const pendingIntent = await prisma.verification.findFirst({
+      where: { identifier, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: "desc" },
+    });
+    if (!pendingIntent || !matchesOtpIntent(pendingIntent.value, {
+      purpose: "change-phone",
+      phoneNumber: normalizedPhone,
+    })) {
+      return NextResponse.json(
+        { error: "INVALID_OTP_INTENT", message: "Request a verification code for this phone number before verifying it." },
+        { status: 400 },
+      );
+    }
+
     const tokenHash = hashRateLimitKey("msg91-token", accessToken);
     const tokenAlreadyUsed = await prisma.rateLimit.findUnique({
       where: { key: `msg91-token:${tokenHash}` },
@@ -124,9 +140,10 @@ export async function POST(request: Request) {
         },
       });
 
-      await tx.verification.deleteMany({
-        where: { identifier: `account-phone-verify:${user.id}` },
+      const consumedIntent = await tx.verification.deleteMany({
+        where: { id: pendingIntent.id, identifier },
       });
+      if (consumedIntent.count !== 1) throw new Error("PHONE_OTP_INTENT_ALREADY_USED");
 
       const linkedAccount = await tx.user.findFirst({
         where: {
@@ -182,6 +199,13 @@ export async function POST(request: Request) {
           error: "PHONE_NUMBER_IN_USE",
           message: "This number is already linked to another REVOK account.",
         },
+        { status: 409 },
+      );
+    }
+
+    if (error instanceof Error && error.message === "PHONE_OTP_INTENT_ALREADY_USED") {
+      return NextResponse.json(
+        { error: "INVALID_OTP_INTENT", message: "This phone verification request has already been used. Request a new code." },
         { status: 409 },
       );
     }

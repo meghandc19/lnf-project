@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { verifyWidgetAccessToken } from "@/lib/auth/sms";
+import { matchesOtpIntent } from "@/lib/auth/otp-intent";
 import { indianPhoneSchema, normalizeIndianPhone } from "@/lib/validation/common";
 import { checkRateLimit, hashRateLimitKey, rateLimitResponse } from "@/lib/security/rate-limit";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
@@ -109,11 +110,11 @@ export async function POST(request: Request) {
     let matchedIntent: { id: string; otpVerified: boolean } | null = null;
     for (const item of intents) {
       try {
-        const data = JSON.parse(item.value) as {
-          resetToken?: string;
-          otpVerified?: boolean;
-        };
-        if (data.resetToken === resetToken) {
+        const data = JSON.parse(item.value) as { resetToken?: string; otpVerified?: boolean };
+        if (
+          data.resetToken === resetToken &&
+          matchesOtpIntent(item.value, { purpose: "password-reset", phoneNumber: normalizedPhone })
+        ) {
           matchedIntent = { id: item.id, otpVerified: data.otpVerified === true };
           break;
         }
@@ -162,6 +163,7 @@ export async function POST(request: Request) {
         },
         data: {
           value: JSON.stringify({
+            purpose: "password-reset",
             resetToken,
             otpVerified: true,
             verifiedAt: Date.now(),

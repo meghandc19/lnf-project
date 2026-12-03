@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { verifyWidgetAccessToken } from "@/lib/auth/sms";
+import { matchesOtpIntent } from "@/lib/auth/otp-intent";
 import { hashPassword } from "better-auth/crypto";
 import { indianPhoneSchema, normalizeIndianPhone, usernameSchema } from "@/lib/validation/common";
 import { checkRateLimit, hashRateLimitKey, rateLimitResponse } from "@/lib/security/rate-limit";
@@ -10,6 +11,7 @@ import { handleApiError } from "@/lib/api/handle-error";
 const phoneRegistrationSchema = z.object({
   phoneNumber: indianPhoneSchema,
   accessToken: z.string().min(10),
+  challengeToken: z.string().min(32).max(128),
   name: z.string().trim().min(2).max(100),
   username: usernameSchema,
   password: z.string().min(8).max(128),
@@ -41,9 +43,27 @@ export async function POST(request: Request) {
       );
     }
 
-    const { phoneNumber: rawPhone, accessToken, name, username, password } = parsed.data;
+    const { phoneNumber: rawPhone, accessToken, challengeToken, name, username, password } = parsed.data;
     const normalizedPhone = normalizeIndianPhone(rawPhone);
     const normalizedUsername = username.toLowerCase();
+
+    const signupIntent = await prisma.verification.findFirst({
+      where: {
+        identifier: `signup-phone-otp:${normalizedPhone}`,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    if (!signupIntent || !matchesOtpIntent(signupIntent.value, {
+      purpose: "signup",
+      phoneNumber: normalizedPhone,
+      challengeToken,
+    })) {
+      return Response.json(
+        { error: "INVALID_OTP_INTENT", message: "The signup verification has expired. Please request a new code." },
+        { status: 400 },
+      );
+    }
 
     // 1. Check if this token was already consumed anywhere in REVOK (RateLimit key @unique)
     const tokenHash = hashRateLimitKey("msg91-token", accessToken);
@@ -120,6 +140,14 @@ export async function POST(request: Request) {
 
     // 4. Create User and Credential Account in transaction
     await prisma.$transaction(async (tx) => {
+      const consumedIntent = await tx.verification.deleteMany({
+        where: {
+          id: signupIntent.id,
+          identifier: `signup-phone-otp:${normalizedPhone}`,
+        },
+      });
+      if (consumedIntent.count !== 1) throw new Error("SIGNUP_OTP_INTENT_ALREADY_USED");
+
       const user = await tx.user.create({
         data: {
           name,
@@ -159,6 +187,12 @@ export async function POST(request: Request) {
       message: "Account created successfully.",
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "SIGNUP_OTP_INTENT_ALREADY_USED") {
+      return Response.json(
+        { error: "INVALID_OTP_INTENT", message: "This signup verification has already been used. Please request a new code." },
+        { status: 409 },
+      );
+    }
     if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
       const target = (error as { meta?: { target?: string[] | string } }).meta?.target;
       const isTokenCollision = Array.isArray(target) ? target.includes("key") : target === "key";

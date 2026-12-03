@@ -101,7 +101,7 @@ export async function POST(request: Request) {
     await prisma.verification.create({
       data: {
         identifier,
-        value: JSON.stringify({ phoneNumber, lastSentAt: Date.now() }),
+        value: JSON.stringify({ purpose: "change-phone", phoneNumber, lastSentAt: Date.now() }),
         expiresAt: new Date(Date.now() + 15 * 60 * 1000),
       },
     });

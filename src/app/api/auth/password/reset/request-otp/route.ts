@@ -81,6 +81,7 @@ export async function POST(request: Request) {
         data: {
           identifier: `pwd-reset-intent:${normalizedPhone}`,
           value: JSON.stringify({
+            purpose: "password-reset",
             resetToken,
             otpVerified: false,
             createdAt: Date.now(),

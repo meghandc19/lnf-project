@@ -5,45 +5,10 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { useMsg91OtpWidget } from "@/lib/auth/use-msg91-widget";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { indianPhoneSchema, normalizeIndianPhone, usernameSchema } from "@/lib/validation/common";
 import styles from "../AuthPages.module.css";
-
-declare global {
-  interface Window {
-    initSendOTP?: (config: Record<string, unknown>) => void;
-    sendOtp?: (
-      identifier: string,
-      success?: (data: unknown) => void,
-      failure?: (error: unknown) => void
-    ) => void;
-    retryOtp?: (
-      channel: string | null,
-      success?: (data: unknown) => void,
-      failure?: (error: unknown) => void,
-      reqId?: string
-    ) => void;
-    verifyOtp?: (
-      otp: string,
-      success?: (data: unknown) => void,
-      failure?: (error: unknown) => void,
-      reqId?: string
-    ) => void;
-  }
-}
-
-function extractAccessToken(data: unknown): string | null {
-  if (typeof data === "string" && data.startsWith("ey")) return data;
-  if (data && typeof data === "object") {
-    const obj = data as Record<string, unknown>;
-    for (const key of ["token", "accessToken", "access-token", "message"]) {
-      if (typeof obj[key] === "string" && (obj[key] as string).startsWith("ey")) {
-        return obj[key] as string;
-      }
-    }
-  }
-  return null;
-}
 
 type RegistrationStep = "phone" | "otp" | "details";
 
@@ -53,12 +18,12 @@ export default function RegisterPage() {
   const [phoneNumber, setPhoneNumber] = useState("");
   const [otp, setOtp] = useState("");
   const [accessToken, setAccessToken] = useState("");
+  const [challengeToken, setChallengeToken] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [widgetReady, setWidgetReady] = useState(false);
   const [message, setMessage] = useState("");
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resendCount, setResendCount] = useState(0);
@@ -68,54 +33,11 @@ export default function RegisterPage() {
   >("idle");
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const googleAttemptRef = useRef(false);
+  const { isConfigured, widgetReady, sendWidgetOtp, verifyWidgetOtp, retryWidgetOtp } =
+    useMsg91OtpWidget({ onInitError: setMessage });
 
-  useEffect(() => {
-    const widgetId = process.env.NEXT_PUBLIC_MSG91_WIDGET_ID || "366b67695879383238353332";
-    const tokenAuth = process.env.NEXT_PUBLIC_MSG91_TOKEN_AUTH || "";
-
-    if (!tokenAuth.trim()) {
-      return;
-    }
-
-    const script = document.createElement("script");
-    script.src = "https://verify.msg91.com/otp-provider.js";
-    script.async = true;
-    script.onload = () => {
-      if (window.initSendOTP) {
-        try {
-          window.initSendOTP({
-            widgetId,
-            tokenAuth,
-            exposeMethods: true,
-            success: (data: unknown) => {
-              const token = extractAccessToken(data);
-              if (token) {
-                setAccessToken(token);
-                setStep("details");
-                setMessage("Phone verified. Complete your account details.");
-              } else {
-                setMessage("MSG91 could not confirm this number. Please verify it again.");
-              }
-            },
-            failure: () => setMessage("MSG91 could not complete phone verification. Check your number and try again."),
-          });
-          setWidgetReady(true);
-        } catch {
-          setMessage("MSG91 could not start phone verification. Refresh the page and try again.");
-        }
-      } else {
-        setMessage("MSG91 phone verification could not initialize. Check the widget configuration and allowed domain.");
-      }
-    };
-    script.onerror = () => setMessage("Could not load MSG91 phone verification. Check your connection and try again.");
-    document.body.appendChild(script);
-
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-      if (document.body.contains(script)) {
-        document.body.removeChild(script);
-      }
-    };
+  useEffect(() => () => {
+    if (timerRef.current) clearInterval(timerRef.current);
   }, []);
 
   function startCooldown(seconds = 30) {
@@ -195,12 +117,12 @@ export default function RegisterPage() {
     }
 
     const normalizedPhone = normalizeIndianPhone(phoneNumber);
-    if (!process.env.NEXT_PUBLIC_MSG91_TOKEN_AUTH?.trim()) {
+    if (!isConfigured) {
       setMessage("Phone sign-up is unavailable because the MSG91 browser configuration is missing. Please contact support.");
       setLoading(false);
       return;
     }
-    if (!widgetReady || !window.sendOtp) {
+    if (!widgetReady) {
       setMessage("MSG91 phone verification is still loading or unavailable. Refresh the page and try again.");
       setLoading(false);
       return;
@@ -212,36 +134,31 @@ export default function RegisterPage() {
         body: JSON.stringify({ phoneNumber: normalizedPhone }),
       });
       const result = await response.json();
-      if (!response.ok) {
+      if (!response.ok || typeof result.challengeToken !== "string") {
         setMessage(result.message ?? "Could not prepare a verification code. Please try again.");
         setLoading(false);
         return;
       }
       setPhoneNumber(normalizedPhone);
-
-      const digits = normalizedPhone.replace(/\D/g, "");
-      window.sendOtp(
-        digits.startsWith("91") ? digits : `91${digits}`,
-        () => {
-          setOtp("");
-          setStep("otp");
-          setMessage("4-digit verification code sent by SMS.");
-          setLoading(false);
-          startCooldown(30);
-        },
-        (error: unknown) => {
-          const errObj = error as { message?: string } | undefined;
-          setMessage(errObj?.message || "SMS delivery failed. Check the number and try again.");
-          setLoading(false);
-        }
-      );
+      const sendResult = await sendWidgetOtp(normalizedPhone);
+      if (!sendResult.ok) {
+        setMessage(sendResult.error);
+        setLoading(false);
+        return;
+      }
+      setChallengeToken(result.challengeToken);
+      setOtp("");
+      setStep("otp");
+      setMessage("4-digit verification code sent by SMS.");
+      startCooldown(30);
     } catch {
       setMessage("Could not prepare a verification code. Please try again.");
       setLoading(false);
     }
+    setLoading(false);
   }
 
-  function verifyOtp(event?: FormEvent) {
+  async function verifyOtp(event?: FormEvent) {
     if (event) event.preventDefault();
     if (otp.length !== 4) {
       setMessage("Enter the 4-digit verification code.");
@@ -250,58 +167,51 @@ export default function RegisterPage() {
     setLoading(true);
     setMessage("");
 
-    if (!widgetReady || !window.verifyOtp) {
+    if (!widgetReady) {
       setMessage("MSG91 phone verification is unavailable. Refresh the page and try again.");
       setLoading(false);
       return;
     }
 
-    {
-      window.verifyOtp(
-        otp,
-        (data: unknown) => {
-          const token = extractAccessToken(data);
-          if (token) {
-            setAccessToken(token);
-            setStep("details");
-            setMessage("Phone verified. Complete your account details.");
-          } else {
-            setMessage("Verification failed. Please request a new code.");
-          }
-          setLoading(false);
-        },
-        (error: unknown) => {
-          const errObj = error as { message?: string } | undefined;
-          setMessage(errObj?.message || "Invalid or expired code. Please try again.");
-          setLoading(false);
-        }
-      );
+    try {
+      const result = await verifyWidgetOtp(otp);
+      if (!result.ok) {
+        setMessage(result.error);
+        return;
+      }
+      setAccessToken(result.accessToken);
+      setStep("details");
+      setMessage("Phone verified. Complete your account details.");
+    } catch {
+      setMessage("Could not verify the code. Please try again.");
+    } finally {
+      setLoading(false);
     }
   }
 
-  function resendOtp() {
+  async function resendOtp() {
     if (resendCooldown > 0 || resendCount >= 2) return;
     setLoading(true);
     setMessage("");
 
-    if (widgetReady && window.retryOtp) {
-      window.retryOtp(
-        null,
-        () => {
-          setResendCount((prev) => prev + 1);
-          setOtp("");
-          setMessage("A new 4-digit code was sent.");
-          setLoading(false);
-          startCooldown(30);
-        },
-        (error: unknown) => {
-          const errObj = error as { message?: string } | undefined;
-          setMessage(errObj?.message || "Could not resend the code. Please try again later.");
-          setLoading(false);
-        }
-      );
-    } else {
+    if (!widgetReady) {
       setMessage("MSG91 phone verification is unavailable. Refresh the page and try again.");
+      setLoading(false);
+      return;
+    }
+    try {
+      const result = await retryWidgetOtp(null);
+      if (!result.ok) {
+        setMessage(result.error);
+        return;
+      }
+      setResendCount((prev) => prev + 1);
+      setOtp("");
+      setMessage("A new 4-digit code was sent.");
+      startCooldown(30);
+    } catch {
+      setMessage("Could not resend the code. Please try again later.");
+    } finally {
       setLoading(false);
     }
   }
@@ -336,6 +246,7 @@ export default function RegisterPage() {
         body: JSON.stringify({
           phoneNumber,
           accessToken,
+          challengeToken,
           name: parsedUsername.data,
           username: parsedUsername.data,
           password,
