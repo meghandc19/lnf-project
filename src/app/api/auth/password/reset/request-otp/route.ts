@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { indianPhoneSchema, normalizeIndianPhone } from "@/lib/validation/common";
 import { checkRateLimit, hashRateLimitKey, rateLimitResponse } from "@/lib/security/rate-limit";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
+import { acquirePasswordResetAdvisoryLock } from "@/lib/auth/password-reset-advisory-lock";
 import {
   passwordResetFailureDiagnostic,
   type PasswordResetDatabaseOperation,
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
 
     const preCheck: PreCheckResult = await prisma.$transaction(async (tx) => {
       databaseOperation = "transaction.advisory-lock";
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${rateLimitKey}))`;
+      await acquirePasswordResetAdvisoryLock(tx, rateLimitKey);
 
       databaseOperation = "transaction.rate-limit-read";
       const existingLimit = await tx.rateLimit.findUnique({
