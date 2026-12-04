@@ -200,7 +200,7 @@ export default function RegisterPage() {
       return;
     }
     try {
-      const result = await retryWidgetOtp(null);
+      const result = await retryWidgetOtp();
       if (!result.ok) {
         setMessage(result.error);
         return;

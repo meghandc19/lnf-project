@@ -127,7 +127,7 @@ export default function GooglePhoneVerification({ initialPhone }: { initialPhone
     setLoading(true);
     setMessage("");
     try {
-      const retryResult = await retryWidgetOtp(null);
+      const retryResult = await retryWidgetOtp();
       if (!retryResult.ok) {
         setMessage(retryResult.error);
         return;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { retryMsg91Sms } from "@/lib/auth/msg91-widget-retry";
 
 declare global {
   interface Window {
@@ -284,7 +285,7 @@ export function useMsg91OtpWidget(options?: WidgetCallbacks) {
   );
 
   const retryWidgetOtp = useCallback(
-    (channel: string | null = null): Promise<{ ok: true } | { ok: false; error: string }> => {
+    (): Promise<{ ok: true } | { ok: false; error: string }> => {
       if (!widgetReady || !window.retryOtp) {
         return Promise.resolve({
           ok: false,
@@ -293,8 +294,8 @@ export function useMsg91OtpWidget(options?: WidgetCallbacks) {
       }
 
       return new Promise((resolve) => {
-        window.retryOtp?.(
-          channel,
+        retryMsg91Sms(
+          window.retryOtp!,
           () => resolve({ ok: true }),
           (error: unknown) =>
             resolve({

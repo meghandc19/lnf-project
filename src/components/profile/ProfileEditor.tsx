@@ -229,7 +229,7 @@ export default function ProfileEditor({ user, inventory, canEdit, hasGoogleAuth 
     setPhoneLoading(true);
     setPhoneMessage("");
     try {
-      const retryResult = await retryWidgetOtp(null);
+      const retryResult = await retryWidgetOtp();
       if (!retryResult.ok) {
         setPhoneMessage(retryResult.error);
         return;

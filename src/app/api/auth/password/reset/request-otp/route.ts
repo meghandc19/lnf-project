@@ -3,9 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { indianPhoneSchema, normalizeIndianPhone } from "@/lib/validation/common";
 import { checkRateLimit, hashRateLimitKey, rateLimitResponse } from "@/lib/security/rate-limit";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
-import { handleApiError } from "@/lib/api/handle-error";
+import {
+  passwordResetFailureDiagnostic,
+  type PasswordResetDatabaseOperation,
+} from "@/lib/auth/password-reset-diagnostics";
 
 export async function POST(request: Request) {
+  let databaseOperation: PasswordResetDatabaseOperation = "request.pre-database";
   try {
     if (!isSameOriginRequest(request)) {
       return Response.json(
@@ -49,8 +53,10 @@ export async function POST(request: Request) {
       | { status: "ALLOWED"; resetToken: string };
 
     const preCheck: PreCheckResult = await prisma.$transaction(async (tx) => {
+      databaseOperation = "transaction.advisory-lock";
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${rateLimitKey}))`;
 
+      databaseOperation = "transaction.rate-limit-read";
       const existingLimit = await tx.rateLimit.findUnique({
         where: { key: rateLimitKey },
       });
@@ -58,9 +64,11 @@ export async function POST(request: Request) {
       if (existingLimit && nowMs - existingLimit.lastRequest < windowMs) {
         const retryAfterMs = Number(windowMs - (nowMs - existingLimit.lastRequest));
         const retryAfterSeconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
+        databaseOperation = "transaction.commit";
         return { status: "RATE_LIMITED", retryAfterSeconds } as const;
       }
 
+      databaseOperation = "transaction.user-read";
       const user = await tx.user.findFirst({
         where: { phoneNumber: { in: [normalizedPhone, `+91${normalizedPhone}`] } },
         select: { id: true, status: true },
@@ -68,15 +76,18 @@ export async function POST(request: Request) {
 
       if (!user || user.status === "BANNED" || user.status === "DELETED") {
         const dummyToken = crypto.randomBytes(32).toString("hex");
+        databaseOperation = "transaction.commit";
         return { status: "USER_INACTIVE_OR_ABSENT", dummyToken } as const;
       }
 
       const resetToken = crypto.randomBytes(32).toString("hex");
 
+      databaseOperation = "transaction.intent-delete";
       await tx.verification.deleteMany({
         where: { identifier: `pwd-reset-intent:${normalizedPhone}` },
       });
 
+      databaseOperation = "transaction.intent-create";
       await tx.verification.create({
         data: {
           identifier: `pwd-reset-intent:${normalizedPhone}`,
@@ -91,6 +102,7 @@ export async function POST(request: Request) {
         },
       });
 
+      databaseOperation = "transaction.commit";
       return { status: "ALLOWED", resetToken } as const;
     });
 
@@ -116,6 +128,17 @@ export async function POST(request: Request) {
       resetToken,
     });
   } catch (error) {
-    return handleApiError(error);
+    console.error(
+      "Password reset OTP request failed",
+      passwordResetFailureDiagnostic(databaseOperation, error),
+    );
+    return Response.json(
+      {
+        ok: false,
+        error: "INTERNAL_SERVER_ERROR",
+        message: "An unexpected server error occurred.",
+      },
+      { status: 500 },
+    );
   }
 }
