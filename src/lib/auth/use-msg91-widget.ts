@@ -27,6 +27,82 @@ declare global {
 
 const MSG91_WIDGET_SCRIPT_URL = "https://verify.msg91.com/otp-provider.js";
 const DEFAULT_MSG91_WIDGET_ID = "366b67695879383238353332";
+let msg91ScriptPromise: Promise<void> | null = null;
+
+function loadMsg91WidgetScript(): Promise<void> {
+  if (window.initSendOTP) return Promise.resolve();
+  if (msg91ScriptPromise) return msg91ScriptPromise;
+
+  let script = document.querySelector<HTMLScriptElement>(
+    `script[src="${MSG91_WIDGET_SCRIPT_URL}"]`,
+  );
+  const readyState = (script as (HTMLScriptElement & { readyState?: string }) | null)?.readyState;
+  const scriptResourceLoaded = performance
+    .getEntriesByName(MSG91_WIDGET_SCRIPT_URL, "resource")
+    .some((entry) => entry.duration >= 0);
+  if (
+    script &&
+    (script.dataset.msg91Loaded === "true" ||
+      (script.dataset.msg91Widget !== "true" &&
+        (readyState === "loaded" || readyState === "complete" || scriptResourceLoaded)))
+  ) {
+    // A completed script without the MSG91 entry point cannot emit another load event.
+    // Remove that stale tag and load one fresh copy instead of waiting forever.
+    script.remove();
+    script = null;
+  }
+
+  msg91ScriptPromise = new Promise<void>((resolve, reject) => {
+    const activeScript = script ?? document.createElement("script");
+    const isNewScript = !script;
+    let settled = false;
+    const timeout = window.setTimeout(() => {
+      finish(new Error("MSG91 phone verification script load timed out."));
+    }, 15_000);
+
+    const cleanup = () => {
+      window.clearTimeout(timeout);
+      activeScript.removeEventListener("load", handleLoad);
+      activeScript.removeEventListener("error", handleError);
+    };
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (error) {
+        activeScript.remove();
+        reject(error);
+      } else {
+        activeScript.dataset.msg91Loaded = "true";
+        resolve();
+      }
+    };
+    const handleLoad = () => {
+      if (window.initSendOTP) finish();
+      else finish(new Error("MSG91 loaded without exposing its phone verification methods."));
+    };
+    const handleError = () => finish(new Error("MSG91 phone verification script failed to load."));
+
+    if (window.initSendOTP) {
+      finish();
+      return;
+    }
+
+    activeScript.addEventListener("load", handleLoad, { once: true });
+    activeScript.addEventListener("error", handleError, { once: true });
+    if (isNewScript) {
+      activeScript.src = MSG91_WIDGET_SCRIPT_URL;
+      activeScript.async = true;
+      activeScript.dataset.msg91Widget = "true";
+      document.body.appendChild(activeScript);
+    }
+  }).catch((error: unknown) => {
+    msg91ScriptPromise = null;
+    throw error;
+  });
+
+  return msg91ScriptPromise;
+}
 
 export function extractMsg91AccessToken(data: unknown): string | null {
   if (typeof data === "string" && data.startsWith("ey")) return data;
@@ -69,6 +145,7 @@ export function useMsg91OtpWidget(options?: WidgetCallbacks) {
 
   const initializeWidget = useCallback(() => {
     if (!window.initSendOTP) {
+      msg91ScriptPromise = null;
       onInitErrorRef.current?.(
         "MSG91 phone verification could not initialize. Check the widget configuration and allowed domain.",
       );
@@ -116,54 +193,17 @@ export function useMsg91OtpWidget(options?: WidgetCallbacks) {
     if (!tokenAuth) return;
 
     let cancelled = false;
-    if (window.initSendOTP) {
-      queueMicrotask(() => {
+    void loadMsg91WidgetScript()
+      .then(() => {
         if (!cancelled) initializeWidget();
-      });
-      return () => {
-        cancelled = true;
-        pendingVerifyResolveRef.current = null;
-      };
-    }
-
-    const existingScript = document.querySelector<HTMLScriptElement>(
-      `script[src="${MSG91_WIDGET_SCRIPT_URL}"]`,
-    );
-    if (existingScript) {
-      const handleLoad = () => {
-        if (!cancelled) initializeWidget();
-      };
-      const handleError = () => {
+      })
+      .catch(() => {
         if (!cancelled) {
           onInitErrorRef.current?.(
-            "Could not load MSG91 phone verification. Check your connection and try again.",
+            "Could not initialize MSG91 phone verification. Check the widget configuration and allowed domain, then refresh and try again.",
           );
         }
-      };
-      existingScript.addEventListener("load", handleLoad);
-      existingScript.addEventListener("error", handleError);
-      return () => {
-        cancelled = true;
-        existingScript.removeEventListener("load", handleLoad);
-        existingScript.removeEventListener("error", handleError);
-        pendingVerifyResolveRef.current = null;
-      };
-    }
-
-    const script = document.createElement("script");
-    script.src = MSG91_WIDGET_SCRIPT_URL;
-    script.async = true;
-    script.onload = () => {
-      if (!cancelled) initializeWidget();
-    };
-    script.onerror = () => {
-      if (!cancelled) {
-        onInitErrorRef.current?.(
-          "Could not load MSG91 phone verification. Check your connection and try again.",
-        );
-      }
-    };
-    document.body.appendChild(script);
+      });
 
     return () => {
       cancelled = true;
