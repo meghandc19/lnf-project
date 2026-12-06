@@ -7,19 +7,31 @@
 }
 
 .homePage :global(.home-hero-grid) {
-  width: min(100% - 64px, 1440px);
-  grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr);
-  gap: clamp(24px, 4vw, 72px);
+  width: min(100% - 64px, 1180px);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.homePage :global(.home-hero-copy) {
+  width: 100%;
+  max-width: 1060px;
 }
 
 .homePage :global(.home-hero-copy h1) {
-  max-width: 900px;
-  font-size: clamp(42px, 5.3vw, 78px);
-  line-height: 1.03;
+  max-width: none;
+  font-size: clamp(54px, 6vw, 88px);
+  line-height: 1.02;
   overflow-wrap: anywhere;
 }
 
+.homePage :global(.home-hero-description) {
+  max-width: 700px;
+  font-size: clamp(18px, 1.45vw, 22px);
+}
+
 .homePage :global(.home-hero-action) {
+  min-height: 82px;
+  font-size: 18px;
   white-space: normal;
   text-align: center;
 }
@@ -31,27 +43,61 @@
 
 @media (max-width: 950px) {
   .homePage :global(.home-hero-grid) {
-    width: min(100% - 40px, 760px);
+    width: min(100% - 40px, 780px);
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .homePage :global(.home-hero-copy h1) {
+    font-size: clamp(46px, 6.8vw, 66px);
+  }
+
+  .homePage :global(.home-hero-action) {
+    min-height: 70px;
+    font-size: 16px;
   }
 }
 
 @media (max-width: 650px) {
   .homePage :global(.home-hero-grid) {
     width: calc(100% - 32px);
-    padding-block: 34px 54px;
+    padding-block: 36px 56px;
   }
 
   .homePage :global(.home-hero-copy h1) {
-    font-size: clamp(36px, 9.6vw, 48px);
-    line-height: 1.04;
+    font-size: clamp(38px, 10.6vw, 56px);
+    line-height: 1.03;
+  }
+
+  .homePage :global(.home-hero-description) {
+    font-size: 17px;
+    line-height: 1.55;
   }
 
   .homePage :global(.home-hero-actions) {
     grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+  }
+
+  .homePage :global(.home-hero-action) {
+    min-height: 64px;
+    font-size: 17px;
+    padding-inline: 18px;
+    border-radius: 16px;
+  }
+
+  .homePage :global(.home-hero-action svg) {
+    flex-basis: 24px;
+    width: 24px;
+    height: 24px;
   }
 
   .homePage :global(.home-hero-action:nth-child(3)) {
     grid-column: auto;
+  }
+
+  .homePage :global(.home-hero-auth-box) {
+    min-height: 42px;
+    padding: 7px 16px;
+    font-size: 14px;
   }
 }
