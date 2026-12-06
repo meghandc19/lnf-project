@@ -25,6 +25,7 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [phoneAlreadyRegistered, setPhoneAlreadyRegistered] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resendCount, setResendCount] = useState(0);
   const [usernameAvailability, setUsernameAvailability] = useState("");
@@ -109,6 +110,7 @@ export default function RegisterPage() {
     if (event) event.preventDefault();
     setLoading(true);
     setMessage("");
+    setPhoneAlreadyRegistered(false);
     const validation = indianPhoneSchema.safeParse(phoneNumber);
     if (!validation.success) {
       setMessage("Enter a valid 10-digit Indian mobile number.");
@@ -133,9 +135,14 @@ export default function RegisterPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phoneNumber: normalizedPhone }),
       });
-      const result = await response.json();
-      if (!response.ok || typeof result.challengeToken !== "string") {
-        setMessage(result.message ?? "Could not prepare a verification code. Please try again.");
+      const result = (await response.json().catch(() => null)) as {
+        message?: string;
+        error?: string;
+        challengeToken?: string;
+      } | null;
+      if (!response.ok || typeof result?.challengeToken !== "string") {
+        setPhoneAlreadyRegistered(result?.error === "PHONE_ALREADY_REGISTERED");
+        setMessage(result?.message ?? result?.error ?? "Could not prepare a verification code. Please try again.");
         setLoading(false);
         return;
       }
@@ -340,7 +347,10 @@ export default function RegisterPage() {
                   inputMode="tel"
                   autoComplete="tel"
                   value={phoneNumber}
-                  onChange={(event) => setPhoneNumber(event.target.value)}
+                  onChange={(event) => {
+                    setPhoneNumber(event.target.value);
+                    if (phoneAlreadyRegistered) setPhoneAlreadyRegistered(false);
+                  }}
                   placeholder="98765 43210"
                   required
                 />
@@ -499,6 +509,14 @@ export default function RegisterPage() {
           {message && (
             <p className="auth-message" role="status" aria-live="polite">
               {message}
+              {phoneAlreadyRegistered && (
+                <>
+                  {" "}
+                  <Link href="/login" className="text-link">
+                    Go to Log in
+                  </Link>
+                </>
+              )}
             </p>
           )}
 

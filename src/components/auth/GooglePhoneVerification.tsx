@@ -63,9 +63,12 @@ export default function GooglePhoneVerification({ initialPhone }: { initialPhone
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phoneNumber: normalizedPhone }),
       });
-      const result = await response.json();
+      const result = (await response.json().catch(() => null)) as {
+        message?: string;
+        error?: string;
+      } | null;
       if (!response.ok) {
-        setMessage(result.message ?? "Could not send verification code.");
+        setMessage(result?.message ?? result?.error ?? "Could not send verification code.");
         return;
       }
 
@@ -109,9 +112,12 @@ export default function GooglePhoneVerification({ initialPhone }: { initialPhone
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phoneNumber: phone, accessToken: widgetResult.accessToken }),
       });
-      const result = await response.json();
+      const result = (await response.json().catch(() => null)) as {
+        message?: string;
+        error?: string;
+      } | null;
       if (!response.ok) {
-        setMessage(result.message ?? "Invalid or expired code. Please try again.");
+        setMessage(result?.message ?? result?.error ?? "Invalid or expired code. Please try again.");
         return;
       }
       router.replace("/");

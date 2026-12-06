@@ -160,9 +160,12 @@ export default function ProfileEditor({ user, inventory, canEdit, hasGoogleAuth 
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phoneNumber: normalizedPhone }),
       });
-      const result = await response.json();
+      const result = (await response.json().catch(() => null)) as {
+        message?: string;
+        error?: string;
+      } | null;
       if (!response.ok) {
-        setPhoneMessage(result.message ?? result.error ?? "Could not send a verification code.");
+        setPhoneMessage(result?.message ?? result?.error ?? "Could not send a verification code.");
         return;
       }
 
@@ -204,9 +207,12 @@ export default function ProfileEditor({ user, inventory, canEdit, hasGoogleAuth 
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phoneNumber: newPhone, accessToken: widgetResult.accessToken }),
       });
-      const result = await response.json();
+      const result = (await response.json().catch(() => null)) as {
+        message?: string;
+        error?: string;
+      } | null;
       if (!response.ok) {
-        setPhoneMessage(result.message ?? result.error ?? "The code is invalid or expired.");
+        setPhoneMessage(result?.message ?? result?.error ?? "The code is invalid or expired.");
         return;
       }
       setPhoneNumber(newPhone);

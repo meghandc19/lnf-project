@@ -20,6 +20,7 @@ export default function ForgotPasswordPage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [message, setMessage] = useState("");
+  const [phoneNotFound, setPhoneNotFound] = useState(false);
   const [loading, setLoading] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resendCount, setResendCount] = useState(0);
@@ -51,6 +52,7 @@ export default function ForgotPasswordPage() {
   async function handleRequestOtp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
+    setPhoneNotFound(false);
     const validation = indianPhoneSchema.safeParse(phone);
     if (!validation.success) {
       setMessage("Enter a valid 10-digit Indian mobile number.");
@@ -75,9 +77,14 @@ export default function ForgotPasswordPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phoneNumber: normalized }),
       });
-      const result = await response.json();
-      if (!response.ok || !result.resetToken) {
-        setMessage(result.message || "Could not request a password reset.");
+      const result = (await response.json().catch(() => null)) as {
+        message?: string;
+        error?: string;
+        resetToken?: string;
+      } | null;
+      if (!response.ok || !result?.resetToken) {
+        setPhoneNotFound(result?.error === "PHONE_NOT_REGISTERED");
+        setMessage(result?.message || result?.error || "Could not request a password reset.");
         setLoading(false);
         return;
       }
@@ -259,7 +266,10 @@ export default function ForgotPasswordPage() {
                   autoComplete="tel"
                   placeholder="98765 43210"
                   value={phone}
-                  onChange={(event) => setPhone(event.target.value)}
+                  onChange={(event) => {
+                    setPhone(event.target.value);
+                    if (phoneNotFound) setPhoneNotFound(false);
+                  }}
                   required
                 />
               </label>
@@ -380,7 +390,19 @@ export default function ForgotPasswordPage() {
             </div>
           )}
 
-          {message && <p className="auth-message" role="status" aria-live="polite">{message}</p>}
+          {message && (
+            <p className="auth-message" role="status" aria-live="polite">
+              {message}
+              {phoneNotFound && (
+                <>
+                  {" "}
+                  <Link href="/register" className="text-link">
+                    Create an account
+                  </Link>
+                </>
+              )}
+            </p>
+          )}
 
           <p className="auth-switch">
             Remember your password? <Link href="/login">Log in</Link>

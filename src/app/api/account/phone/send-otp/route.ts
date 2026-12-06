@@ -89,7 +89,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error: "PHONE_NUMBER_IN_USE",
-        message: "This number is already linked to another REVOK account. Sign in to that existing account with its phone and password, or use the Google account already connected to it. A phone number can’t be linked to two accounts.",
+        message: "An account with this phone number already exists. Please try another number.",
       },
       { status: 409 },
     );

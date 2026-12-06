@@ -50,7 +50,8 @@ export async function POST(request: Request) {
 
     type PreCheckResult =
       | { status: "RATE_LIMITED"; retryAfterSeconds: number }
-      | { status: "USER_INACTIVE_OR_ABSENT"; dummyToken: string }
+      | { status: "PHONE_NOT_REGISTERED" }
+      | { status: "ACCOUNT_BANNED" }
       | { status: "ALLOWED"; resetToken: string };
 
     const preCheck: PreCheckResult = await prisma.$transaction(async (tx) => {
@@ -75,10 +76,14 @@ export async function POST(request: Request) {
         select: { id: true, status: true },
       });
 
-      if (!user || user.status === "BANNED" || user.status === "DELETED") {
-        const dummyToken = crypto.randomBytes(32).toString("hex");
+      if (!user || user.status === "DELETED") {
         databaseOperation = "transaction.commit";
-        return { status: "USER_INACTIVE_OR_ABSENT", dummyToken } as const;
+        return { status: "PHONE_NOT_REGISTERED" } as const;
+      }
+
+      if (user.status === "BANNED") {
+        databaseOperation = "transaction.commit";
+        return { status: "ACCOUNT_BANNED" } as const;
       }
 
       const resetToken = crypto.randomBytes(32).toString("hex");
@@ -120,13 +125,32 @@ export async function POST(request: Request) {
       );
     }
 
-    const resetToken =
-      preCheck.status === "ALLOWED" ? preCheck.resetToken : preCheck.dummyToken;
+    if (preCheck.status === "PHONE_NOT_REGISTERED") {
+      return Response.json(
+        {
+          ok: false,
+          error: "PHONE_NOT_REGISTERED",
+          message: "No account was found with this phone number. Check the number or create an account.",
+        },
+        { status: 404 },
+      );
+    }
+
+    if (preCheck.status === "ACCOUNT_BANNED") {
+      return Response.json(
+        {
+          ok: false,
+          error: "ACCOUNT_UNAVAILABLE",
+          message: "This account is not permitted to reset its password.",
+        },
+        { status: 403 },
+      );
+    }
 
     return Response.json({
       ok: true,
-      message: "If an account is associated with this number, a verification code has been sent.",
-      resetToken,
+      message: "A verification code has been sent to your registered phone number.",
+      resetToken: preCheck.resetToken,
     });
   } catch (error) {
     console.error(

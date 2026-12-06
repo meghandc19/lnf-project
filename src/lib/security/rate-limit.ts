@@ -43,7 +43,10 @@ export function checkRateLimit(
 export function rateLimitResponse(retryAfterMs: number) {
   const retryAfterSeconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
   return Response.json(
-    { error: "Too many requests. Please try again later." },
+    {
+      error: "Too many requests. Please try again later.",
+      message: `Too many requests. Please wait ${retryAfterSeconds} seconds and try again.`,
+    },
     {
       status: 429,
       headers: { "Retry-After": String(retryAfterSeconds) },
