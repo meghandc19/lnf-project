@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0",
-    "build": "prisma generate && next build",
+    "build": "node -e \"if (process.env.VERCEL) require('child_process').execSync('npx prisma migrate deploy', { stdio: 'inherit' })\" && prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
     "test:security": "node --test src/lib/security/rate-limit.test.mjs src/lib/auth/access.test.mjs src/lib/profile/validation.test.mjs src/lib/validation/common.test.mjs src/lib/auth/password-reset-security.test.mjs src/lib/auth/otp-intent.test.ts src/lib/auth/msg91-widget-retry.test.ts src/lib/auth/password-reset-diagnostics.test.ts",
