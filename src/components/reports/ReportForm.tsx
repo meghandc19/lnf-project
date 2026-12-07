@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "rea
 import Image from "next/image";
 import Link from "next/link";
 import { ITEM_CATEGORIES, LOST_ITEM_CATEGORIES } from "@/lib/items/categories";
+import HandoverCredentialCard, { type HandoverCredentialSummary } from "@/components/claims/HandoverCredentialCard";
 
 const MAX_IMAGES = 3;
 const MAX_LOST_IMAGE_BYTES = 3 * 1024 * 1024;
@@ -123,7 +124,10 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submittedReportId, setSubmittedReportId] = useState("");
-  const [availableStewards, setAvailableStewards] = useState<{ id: string; name: string; username: string | null }[]>([]);
+  const [submittedHandover, setSubmittedHandover] = useState<HandoverCredentialSummary | null>(null);
+  const [availableStewards, setAvailableStewards] = useState<{ id: string; name: string; username: string | null; custodyLocation: string | null }[]>([]);
+  const [custodyChoice, setCustodyChoice] = useState<"WITH_FINDER" | "HANDOVER_PENDING">("WITH_FINDER");
+  const [selectedCustodian, setSelectedCustodian] = useState("");
   const [selectedSteward, setSelectedSteward] = useState("");
   const [handoverMessage, setHandoverMessage] = useState("");
   const [handoverBusy, setHandoverBusy] = useState(false);
@@ -148,7 +152,8 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
     try {
       const response = await fetch("/api/handovers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ foundItemId: submittedReportId, stewardId: selectedSteward }) });
       const result = await response.json(); if (!response.ok) throw new Error(result.message ?? "Could not send handover request.");
-      setHandoverMessage("Handover request sent. The item stays with you until the Steward accepts.");
+      if (result.handover) setSubmittedHandover(result.handover);
+      setHandoverMessage("Handover request sent. The item stays with you until the Custodian confirms physical receipt.");
     } catch (error) { setHandoverMessage(error instanceof Error ? error.message : "Could not send the handover request."); }
     finally { setHandoverBusy(false); }
   }
@@ -238,6 +243,13 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
       if (isLost) {
         form.set("subcategory", String(form.get("category")) === "Other" ? String(form.get("otherItemType") ?? "") : "");
         form.set("occurredAtApproximate", form.has("occurredAtApproximate") ? "true" : "false");
+      } else {
+        form.set("custodyStatus", custodyChoice);
+        if (custodyChoice === "HANDOVER_PENDING") {
+          form.set("stewardId", selectedCustodian);
+        } else {
+          form.delete("stewardId");
+        }
       }
       for (const { file } of photos) form.append("images", file);
       const response = await fetch("/api/items", { method: "POST", body: form });
@@ -248,6 +260,7 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
       }
       setSubmitted(true);
       setSubmittedReportId(typeof result.report?.id === "string" ? result.report.id : "");
+      if (result.handover) setSubmittedHandover(result.handover);
       setMessage(`Your ${isLost ? "lost" : "found"} report was submitted successfully. It will appear on your dashboard while it is reviewed.`);
     } catch {
       setMessage("We couldn’t reach REVOK. Your details are still on this page; please try again.");
@@ -303,11 +316,73 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
           <label className="auth-field">More location details <small>(optional)</small><textarea name="locationDetails" maxLength={300} rows={2} placeholder="E.g., Near the library entrance, beside the notice board" /></label>
         </section>
         <section className="found-form-section" aria-labelledby="found-custody-heading"><div className="found-section-heading"><span className="found-section-number">04</span><h2 id="found-custody-heading">Where is the item now?</h2></div>
-          <p className="report-field-help">Let others know who is currently keeping the found item.</p>
+          <p className="report-field-help">Choose whether to keep the found item yourself or hand it over to a college Custodian.</p>
           <fieldset className="found-custody-options"><legend className="visually-hidden">Choose who is keeping the item</legend>
-            <label className="found-custody-card"><input type="radio" name="custodyStatus" value="WITH_FINDER" required /><span className="found-custody-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.5-4 2.8-6 7-6s6.5 2 7 6"/></svg></span><span><strong>With me</strong><small>I am keeping the item safely.</small></span></label>
+            <label className="found-custody-card">
+              <input
+                type="radio"
+                name="custodyStatus"
+                value="WITH_FINDER"
+                checked={custodyChoice === "WITH_FINDER"}
+                onChange={() => { setCustodyChoice("WITH_FINDER"); setSelectedCustodian(""); }}
+                disabled={saving || submitted}
+                required
+              />
+              <span className="found-custody-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.5-4 2.8-6 7-6s6.5 2 7 6"/></svg></span>
+              <span><strong>Keep it with me</strong><small>I am keeping the item safely until its owner claims it.</small></span>
+            </label>
+            <label className="found-custody-card">
+              <input
+                type="radio"
+                name="custodyStatus"
+                value="HANDOVER_PENDING"
+                checked={custodyChoice === "HANDOVER_PENDING"}
+                onChange={() => setCustodyChoice("HANDOVER_PENDING")}
+                disabled={saving || submitted}
+                required
+              />
+              <span className="found-custody-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg></span>
+              <span><strong>Give it to a Custodian</strong><small>Select a designated college Custodian to hold the item securely.</small></span>
+            </label>
           </fieldset>
-          <p className="report-field-help">To transfer the item to a REVOK Steward, submit the report first and send a handover request. Custody changes only after that Steward accepts.</p>
+          {custodyChoice === "HANDOVER_PENDING" && (
+            <div style={{ marginTop: "12px", display: "grid", gap: "8px" }}>
+              {availableStewards.length ? (
+                <>
+                  <label className="auth-field">
+                    Select a Custodian
+                    <select
+                      name="stewardId"
+                      value={selectedCustodian}
+                      onChange={(event) => setSelectedCustodian(event.target.value)}
+                      disabled={saving || submitted}
+                      required
+                    >
+                      <option value="">Choose a college Custodian</option>
+                      {availableStewards.map((custodian) => (
+                        <option key={custodian.id} value={custodian.id}>
+                          {custodian.name}{custodian.custodyLocation ? ` · ${custodian.custodyLocation}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {selectedCustodian && (() => {
+                    const chosen = availableStewards.find((c) => c.id === selectedCustodian);
+                    return chosen?.custodyLocation ? (
+                      <p className="found-location-preview" role="status">
+                        <span aria-hidden="true">📍</span>
+                        Collection location: <strong>{chosen.custodyLocation}</strong>. Custody transfers only after the Custodian confirms physical receipt.
+                      </p>
+                    ) : null;
+                  })()}
+                </>
+              ) : (
+                <p className="auth-message" role="status">
+                  No active Custodians are currently available. Choose &ldquo;Keep it with me&rdquo; to submit your report.
+                </p>
+              )}
+            </div>
+          )}
         </section>
         {<label className="auth-field">Private identifying detail <small>(optional)</small><textarea name="privateDetails" maxLength={1000} rows={2} placeholder="A private detail that can help confirm ownership" /></label>}
       </>}
@@ -323,7 +398,8 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
       </> : null}
       {message && <p className={`auth-message${submitted ? " found-success-message" : ""}`} role={submitted ? "status" : "alert"} aria-live="polite">{message}{submitted && <> <Link href="/dashboard">View dashboard</Link></>}</p>}
       {submitted && isLost && submittedReportId && <Link className="button button-outline" href={`/items/lost/${submittedReportId}`}>Review report and possible matches</Link>}
-      {submitted && !isLost && submittedReportId && <section className="report-steward-handover"><h2>Where is the item now?</h2>{availableStewards.length ? <><label>Request handover to a REVOK Steward<select value={selectedSteward} onChange={(event) => setSelectedSteward(event.target.value)}><option value="">Keep it with me for now</option>{availableStewards.map((steward) => <option key={steward.id} value={steward.id}>{steward.name}{steward.username ? ` · @${steward.username}` : ""}</option>)}</select></label><button className="button button-outline" type="button" disabled={handoverBusy || !selectedSteward} onClick={() => void requestStewardHandover()}>{handoverBusy ? "Sending…" : "Request handover"}</button></> : <p>No REVOK Stewards are currently available. You can keep the item with you for now.</p>}{handoverMessage && <p role="status">{handoverMessage}</p>}</section>}
+      {submitted && !isLost && submittedHandover && <HandoverCredentialCard handover={submittedHandover} />}
+      {submitted && !isLost && submittedReportId && !submittedHandover && <section className="report-steward-handover"><h2>Where is the item now?</h2>{availableStewards.length ? <><label>Request handover to a REVOK Custodian<select value={selectedSteward} onChange={(event) => setSelectedSteward(event.target.value)}><option value="">Keep it with me for now</option>{availableStewards.map((custodian) => <option key={custodian.id} value={custodian.id}>{custodian.name}{custodian.custodyLocation ? ` · ${custodian.custodyLocation}` : ""}</option>)}</select></label><button className="button button-outline" type="button" disabled={handoverBusy || !selectedSteward} onClick={() => void requestStewardHandover()}>{handoverBusy ? "Sending…" : "Request handover"}</button></> : <p>No REVOK Custodians are currently available. You can keep the item with you for now.</p>}{handoverMessage && <p role="status">{handoverMessage}</p>}</section>}
       <button className="auth-submit" type="submit" disabled={saving || submitted}>{saving ? "Submitting report…" : submitted ? "Report submitted" : isLost ? "Submit Lost Report" : "Submit Found Report"}</button>
       <p className="report-privacy-note">Reports are saved to your account and stay private while pending review. Approved reports and photos are public. Avoid personal contact details in public descriptions.</p>
     </form>

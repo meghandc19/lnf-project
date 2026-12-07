@@ -21,9 +21,12 @@ export async function POST(request: Request) {
     let result;
     try {
       result = await prisma.$transaction(async (tx) => {
-        const item = await tx.foundItem.findFirst({ where: { id: foundItemId, deletedAt: null, status: "ACTIVE", moderation: "APPROVED" }, select: { id: true, title: true, userId: true } });
+        const item = await tx.foundItem.findFirst({ where: { id: foundItemId, deletedAt: null, status: "ACTIVE", moderation: "APPROVED" }, select: { id: true, title: true, userId: true, custodianId: true } });
         if (!item) return { kind: "missing" as const };
         if (item.userId === user.id) return { kind: "owner" as const };
+        if (item.custodianId === user.id) return { kind: "custodian" as const };
+        const pendingCustodianHandover = await tx.handoverRequest.findFirst({ where: { foundItemId, stewardId: user.id, status: { in: ["PENDING", "ACCEPTED"] } }, select: { id: true } });
+        if (pendingCustodianHandover) return { kind: "custodian" as const };
         const existing = await tx.claim.findFirst({ where: { userId: user.id, foundItemId, status: { in: ["PENDING", "APPROVED"] } }, select: { id: true, status: true } });
         if (existing) return { kind: "duplicate" as const, status: existing.status };
         const conversation = await tx.chatConversation.create({ data: { participants: { create: [{ userId: user.id }, { userId: item.userId }] } } });
@@ -42,6 +45,7 @@ export async function POST(request: Request) {
     }
     if (result.kind === "missing") return Response.json({ message: "This found item is no longer available to claim." }, { status: 404 });
     if (result.kind === "owner") return Response.json({ message: "You cannot claim your own found report." }, { status: 403 });
+    if (result.kind === "custodian") return Response.json({ message: "Custodians cannot claim an item assigned to their custody." }, { status: 403 });
     if (result.kind === "duplicate") return Response.json({ message: `You already sent a claim request for this item (${result.status.toLowerCase()}).` }, { status: 409 });
     return Response.json({ ok: true, claim: result.claim }, { status: 201 });
   } catch (error) {

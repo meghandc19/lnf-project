@@ -19,11 +19,15 @@ export const reportSchema = z.object({
   occurredAtApproximate: z.boolean().optional(),
   locationDetails: z.string().trim().max(300).optional(),
   contactedAbout: z.string().trim().max(200).optional(),
-  custodyStatus: z.enum(["WITH_FINDER", "SECURITY_OFFICE", "UNKNOWN"]).optional(),
+  custodyStatus: z.enum(["WITH_FINDER", "HANDOVER_PENDING", "SECURITY_OFFICE", "UNKNOWN"]).optional(),
+  stewardId: z.string().trim().min(1).max(128).optional(),
   occurredAt: z.iso.datetime({ offset: true }).transform((value) => new Date(value)),
 }).superRefine((report, context) => {
   if (report.type === "LOST" && !report.color?.trim()) {
     context.addIssue({ code: "custom", path: ["color"], message: "Color is required for lost item reports." });
+  }
+  if (report.type === "FOUND" && report.custodyStatus === "HANDOVER_PENDING" && !report.stewardId?.trim()) {
+    context.addIssue({ code: "custom", path: ["stewardId"], message: "Select a Custodian for handover." });
   }
 });
 

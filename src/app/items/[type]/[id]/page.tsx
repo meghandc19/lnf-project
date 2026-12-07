@@ -24,7 +24,7 @@ export default async function ItemDetailsPage({ params }: { params: Promise<{ ty
   const owner = user?.id === report.userId;
   const occurredAt = "lostAt" in report ? report.lostAt : report.foundAt;
   const details = report as typeof report & { subcategory?: string | null; brand?: string | null; model?: string | null; color?: string | null; material?: string | null; identifyingMarks?: string | null; approximateTime?: string | null; locationDetails?: string | null; privateDetails?: string | null; contactedAbout?: string | null; custodyStatus?: string | null };
-  const custodyLabels: Record<string, string> = { WITH_FINDER: "With the finder", SECURITY_OFFICE: "Submitted to a security office", HANDED_OVER: "Legacy Steward handover", WITH_STEWARD: "With a REVOK Steward", HANDOVER_PENDING: "Steward handover requested", UNKNOWN: "Not specified" };
+  const custodyLabels: Record<string, string> = { WITH_FINDER: "With the finder", SECURITY_OFFICE: "Submitted to a security office", HANDED_OVER: "Legacy Custodian handover", WITH_STEWARD: "With a REVOK Custodian", HANDOVER_PENDING: "Custodian handover requested", UNKNOWN: "Not specified" };
   const existingClaim = type === "FOUND" && user && !owner ? await prisma.claim.findFirst({ where: { userId: user.id, foundItemId: id, status: { in: ["PENDING", "APPROVED"] } }, select: { status: true } }) : null;
   const claimAccess = !user ? "guest" : owner ? "owner" : user.status !== "ACTIVE" ? "restricted" : canClaim(user.status, user.phoneNumberVerified) ? "eligible" : "unverified";
   const lostTokens = type === "LOST" ? normalizeSearchText(`${report.title} ${details.brand ?? ""} ${details.color ?? ""}`).split(" ").filter((token) => token.length >= 3).slice(0, 5) : [];

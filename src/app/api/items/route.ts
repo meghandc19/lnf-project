@@ -1,6 +1,7 @@
 import { requirePhoneVerified } from "@/lib/auth/guards";
 import { handleApiError } from "@/lib/api/handle-error";
 import { reportSchema } from "@/lib/items/report-validation";
+import { generateHandoverCredentials, hashHandoverBackupCode, hashHandoverQrToken } from "@/lib/handovers/credentials";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, hashRateLimitKey, rateLimitResponse } from "@/lib/security/rate-limit";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
@@ -42,6 +43,7 @@ export async function POST(request: Request) {
       locationDetails: form.get("locationDetails") || undefined,
       contactedAbout: form.get("contactedAbout") || undefined,
       custodyStatus: form.get("custodyStatus") || undefined,
+      stewardId: form.get("stewardId") || undefined,
       occurredAt: form.get("occurredAt"),
     });
     if (!parsed.success) {
@@ -54,10 +56,26 @@ export async function POST(request: Request) {
         location: "Enter the public place where the item was last seen or found.",
         occurredAt: "Choose a valid date and time.",
         privateDetails: "Private ownership detail must be 1,000 characters or fewer.",
+        stewardId: "Select a Custodian for handover.",
       };
       return Response.json({ message: (field && messages[String(field)]) || "Some report details are invalid. Check the fields and try again." }, { status: 400 });
     }
     if (parsed.data.occurredAt.getTime() > Date.now()) return Response.json({ message: "The date cannot be in the future." }, { status: 400 });
+
+    const wantsCustodianHandover = parsed.data.type === "FOUND" && parsed.data.custodyStatus === "HANDOVER_PENDING";
+    let selectedCustodian: { id: string; name: string; username: string | null; custodyLocation: string | null } | null = null;
+    if (wantsCustodianHandover) {
+      if (parsed.data.stewardId === user.id) {
+        return Response.json({ message: "Choose Keep it with me or select another Custodian." }, { status: 400 });
+      }
+      selectedCustodian = await prisma.user.findFirst({
+        where: { id: parsed.data.stewardId, role: "REVOK_STEWARD", status: "ACTIVE", custodyLocation: { not: null } },
+        select: { id: true, name: true, username: true, custodyLocation: true },
+      });
+      if (!selectedCustodian || !selectedCustodian.custodyLocation?.trim()) {
+        return Response.json({ message: "The selected Custodian is currently unavailable. Choose another Custodian or keep it with you." }, { status: 404 });
+      }
+    }
 
     const files = form.getAll("images").filter((value): value is File => value instanceof File);
     if (files.length > 3) return Response.json({ message: "Choose up to 3 images." }, { status: 400 });
@@ -79,8 +97,11 @@ export async function POST(request: Request) {
       update: {},
       select: { id: true },
     });
-    const report = await prisma.$transaction(async (tx) => {
-      const created = parsed.data.type === "LOST"
+
+    const credentials = wantsCustodianHandover ? generateHandoverCredentials() : null;
+
+    const { created, handover } = await prisma.$transaction(async (tx) => {
+      const reportRecord = parsed.data.type === "LOST"
         ? await tx.lostItem.create({
           data: {
             userId: user.id, categoryId: category.id, title: parsed.data.title,
@@ -101,12 +122,75 @@ export async function POST(request: Request) {
             subcategory: parsed.data.subcategory, brand: parsed.data.brand, model: parsed.data.model,
             color: parsed.data.color, material: parsed.data.material, identifyingMarks: parsed.data.identifyingMarks,
             privateDetails: parsed.data.privateDetails, approximateTime: parsed.data.approximateTime,
-            locationDetails: parsed.data.locationDetails, custodyStatus: parsed.data.custodyStatus,
+            locationDetails: parsed.data.locationDetails,
+            custodyStatus: wantsCustodianHandover ? "HANDOVER_PENDING" : (parsed.data.custodyStatus ?? "WITH_FINDER"),
+            custodianId: null,
             foundAt: parsed.data.occurredAt,
             images: { create: files.map((file, index) => ({ url: `/api/uploads/items/${savedImages[index].split("/").at(-1)}`, storageKey: savedImages[index], mimeType: file.type, sizeBytes: file.size })) },
           },
           select: { id: true, title: true, moderation: true },
         });
+
+      let createdHandover: {
+        id: string;
+        qrToken: string;
+        qrPayload: string;
+        backupCode: string;
+        expiresAt: string;
+        custodianName: string;
+        custodyLocation: string;
+      } | null = null;
+
+      if (wantsCustodianHandover && selectedCustodian && credentials) {
+        const handoverRow = await tx.handoverRequest.create({
+          data: {
+            foundItemId: reportRecord.id,
+            finderId: user.id,
+            stewardId: selectedCustodian.id,
+            previousCustodyStatus: "WITH_FINDER",
+            custodyLocationSnapshot: selectedCustodian.custodyLocation,
+            qrTokenHash: hashHandoverQrToken(credentials.qrToken),
+            credentialsExpiresAt: credentials.expiresAt,
+          },
+          select: { id: true },
+        });
+        await tx.handoverRequest.update({
+          where: { id: handoverRow.id },
+          data: { backupCodeHash: hashHandoverBackupCode(handoverRow.id, credentials.backupCode) },
+        });
+        await tx.notification.create({
+          data: {
+            userId: selectedCustodian.id,
+            type: "SYSTEM",
+            title: "Handover request",
+            message: `“${reportRecord.title}” was offered for Custodian custody at ${selectedCustodian.custodyLocation}.`,
+            foundItemId: reportRecord.id,
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            actorId: user.id,
+            action: "HANDOVER_REQUESTED",
+            entityType: "HANDOVER_REQUEST",
+            entityId: handoverRow.id,
+            details: {
+              foundItemId: reportRecord.id,
+              custodianId: selectedCustodian.id,
+              custodyLocation: selectedCustodian.custodyLocation,
+            },
+          },
+        });
+        createdHandover = {
+          id: handoverRow.id,
+          qrToken: credentials.qrToken,
+          qrPayload: credentials.qrPayload,
+          backupCode: credentials.backupCode,
+          expiresAt: credentials.expiresAt.toISOString(),
+          custodianName: selectedCustodian.name,
+          custodyLocation: selectedCustodian.custodyLocation ?? "",
+        };
+      }
+
       const friendships = await tx.friendship.findMany({ where: { status: "ACCEPTED", OR: [{ requesterId: user.id }, { recipientId: user.id }] }, select: { requesterId: true, recipientId: true } });
       const friendIds = [...new Set(friendships.map((friendship) => friendship.requesterId === user.id ? friendship.recipientId : friendship.requesterId))];
       if (friendIds.length) {
@@ -116,17 +200,20 @@ export async function POST(request: Request) {
             userId: friend.id,
             type: "FRIEND_REPORT" as const,
             title: `Your friend reported a ${parsed.data.type === "LOST" ? "lost" : "found"} item`,
-            message: `Your friend ${user.name}${user.username ? ` (@${user.username})` : ""} reported a ${parsed.data.type === "LOST" ? "lost" : "found"} item: ${created.title}.`,
-            ...(parsed.data.type === "LOST" ? { lostItemId: created.id } : { foundItemId: created.id }),
-            dedupeKey: `friend-report:${created.id}:${friend.id}`,
+            message: `Your friend ${user.name}${user.username ? ` (@${user.username})` : ""} reported a ${parsed.data.type === "LOST" ? "lost" : "found"} item: ${reportRecord.title}.`,
+            ...(parsed.data.type === "LOST" ? { lostItemId: reportRecord.id } : { foundItemId: reportRecord.id }),
+            dedupeKey: `friend-report:${reportRecord.id}:${friend.id}`,
           })),
           skipDuplicates: true,
         });
       }
-      return created;
+      return { created: reportRecord, handover: createdHandover };
     });
 
-    return Response.json({ ok: true, report: { ...report, type: parsed.data.type } }, { status: 201 });
+    return Response.json(
+      { ok: true, report: { ...created, type: parsed.data.type }, ...(handover ? { handover } : {}) },
+      { status: 201 },
+    );
   } catch (error) {
     await Promise.allSettled(savedImages.map(removeStoredImage));
     if (error instanceof Error && (["Choose a JPEG", "Use a JPEG", "Use a supported", "Image size exceeded", "The selected photo", "This file"].some((prefix) => error.message.startsWith(prefix)))) {

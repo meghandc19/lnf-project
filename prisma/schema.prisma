@@ -105,6 +105,7 @@ model User {
 
   role   UserRole   @default(USER)
   status UserStatus @default(ACTIVE)
+  custodyLocation String? @db.VarChar(180)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -251,6 +252,8 @@ model FoundItem {
   approximateTime String?
   locationDetails String?
   custodyStatus  String?
+  custodyLocation String? @db.VarChar(180)
+  custodyReceivedAt DateTime?
   privateDetails String?
 
   title       String
@@ -496,6 +499,14 @@ model HandoverRequest {
   finderId String
   stewardId String
   previousCustodyStatus String?
+  custodyLocationSnapshot String? @db.VarChar(180)
+  qrTokenHash String? @unique
+  backupCodeHash String?
+  credentialsExpiresAt DateTime?
+  credentialsUsedAt DateTime?
+  codeAttempts Int @default(0)
+  codeLockedAt DateTime?
+  verifiedByCredential Boolean @default(false)
   status HandoverStatus @default(PENDING)
   requestedAt DateTime @default(now())
   respondedAt DateTime?

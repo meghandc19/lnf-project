@@ -34,7 +34,10 @@ test("Other item type stays optional and Jewellery is a supported category", () 
 });
 
 test("found report accepts only the supported custody values", () => {
+  assert.equal(reportSchema.safeParse({ ...validReport, type: "FOUND", custodyStatus: "WITH_FINDER" }).success, true);
   assert.equal(reportSchema.safeParse({ ...validReport, type: "FOUND", custodyStatus: "SECURITY_OFFICE" }).success, true);
+  assert.equal(reportSchema.safeParse({ ...validReport, type: "FOUND", custodyStatus: "HANDOVER_PENDING" }).success, false);
+  assert.equal(reportSchema.safeParse({ ...validReport, type: "FOUND", custodyStatus: "HANDOVER_PENDING", stewardId: "custodian_1" }).success, true);
   assert.equal(reportSchema.safeParse({ ...validReport, type: "FOUND", custodyStatus: "AT_HOME" }).success, false);
 });
 

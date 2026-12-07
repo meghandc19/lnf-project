@@ -11,6 +11,8 @@ import { HandoverButton } from "@/components/claims/HandoverControls";
 import { ReportActions } from "@/components/reports/ReportManagement";
 import styles from "./AccountPages.module.css";
 
+export const dynamic = "force-dynamic";
+
 export default async function DashboardPage({ searchParams }: { searchParams?: Promise<{ view?: string }> }) {
   let user;
   try { user = await requireCanBrowse(); } catch { redirect("/login"); }
@@ -29,7 +31,27 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
       ? prisma.lostItem.findMany({ where: { userId: user.id, deletedAt: null }, orderBy: { updatedAt: "desc" }, include: { images: true, category: true, _count: { select: { reportMessages: { where: { parentMessageId: null } } } } } })
       : Promise.resolve([]),
     showKind === "FOUND"
-      ? prisma.foundItem.findMany({ where: { userId: user.id, deletedAt: null }, orderBy: { updatedAt: "desc" }, include: { images: true, category: true, _count: { select: { reportMessages: { where: { parentMessageId: null } } } }, claims: { where: { status: { in: ["PENDING", "APPROVED"] } }, select: { id: true } } } })
+      ? prisma.foundItem.findMany({
+          where: { userId: user.id, deletedAt: null },
+          orderBy: { updatedAt: "desc" },
+          include: {
+            images: true,
+            category: true,
+            _count: { select: { reportMessages: { where: { parentMessageId: null } } } },
+            claims: { where: { status: { in: ["PENDING", "APPROVED"] } }, select: { id: true } },
+            custodian: { select: { name: true, username: true, custodyLocation: true } },
+            handovers: {
+              orderBy: { createdAt: "desc" },
+              take: 1,
+              select: {
+                status: true,
+                createdAt: true,
+                respondedAt: true,
+                steward: { select: { name: true, username: true, custodyLocation: true } },
+              },
+            },
+          },
+        })
       : Promise.resolve([]),
   ]);
   type Report = { id: string; type: "LOST" | "FOUND"; title: string; category: { name: string }; location: string; images: { url: string }[]; occurredAt: Date; updatedAt: Date; status: string; moderation: string; communicationCount: number };
@@ -42,10 +64,34 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     const isFound = type === "FOUND";
     const foundReport = isFound ? foundRows.find((item) => item.id === report.id) : null;
     const locked = Boolean(foundReport && (foundReport.claims.length > 0 || foundReport.custodianId || ["HANDOVER_PENDING", "WITH_STEWARD", "HANDED_OVER"].includes(foundReport.custodyStatus ?? "")));
+    const latestHandover = foundReport?.handovers[0] ?? null;
+    const handoverLabel =
+      foundReport?.custodyStatus === "HANDOVER_PENDING" || latestHandover?.status === "PENDING"
+        ? "Handover requested · Waiting for custodian acceptance"
+        : foundReport?.custodyStatus === "WITH_STEWARD" || latestHandover?.status === "ACCEPTED"
+          ? "Received by custodian"
+          : foundReport?.custodyStatus === "HANDED_OVER"
+            ? "Handed over to verified owner"
+            : null;
+    const custodianName =
+      foundReport?.custodian?.name ??
+      foundReport?.custodian?.username ??
+      latestHandover?.steward.name ??
+      latestHandover?.steward.username ??
+      null;
+    const custodianLocation =
+      foundReport?.custodyLocation ??
+      foundReport?.custodian?.custodyLocation ??
+      latestHandover?.steward.custodyLocation ??
+      null;
+    const handoverTimestamp =
+      foundReport?.custodyStatus === "HANDOVER_PENDING" || latestHandover?.status === "PENDING"
+        ? latestHandover?.createdAt
+        : foundReport?.custodyReceivedAt ?? latestHandover?.respondedAt ?? null;
     return <article className="dashboard-report-card" key={`${type}-${report.id}`}>
       {report.images[0] ? <Image className="dashboard-report-image" src={report.images[0].url} width={120} height={100} alt="" unoptimized /> : <div className="dashboard-report-image dashboard-report-placeholder" aria-hidden="true">✳</div>}
-      <div className="dashboard-report-copy"><span className={`report-kind report-kind-${type.toLowerCase()}`}>{isFound ? "Found" : "Lost"}</span><h3>{report.title}</h3><p>{report.category.name} · {report.location}</p><small>{report.occurredAt?.toLocaleDateString()} · {report.status === "ACTIVE" ? "Active" : "Resolved / closed"}</small><small>Listed on {report.updatedAt.toLocaleDateString()}</small><span className={`report-review-status report-status-${report.moderation.toLowerCase()}`}>{report.moderation === "APPROVED" ? "Approved" : report.moderation === "FLAGGED" ? "Under review" : report.moderation === "BLOCKED" ? "Not published" : "Pending review"}</span><Link className="button button-outline" href={`/items/${type.toLowerCase()}/${report.id}`}>View report</Link></div>
-      <div className="dashboard-report-actions"><ReportActions id={report.id} type={type} status={report.status} locked={locked} /><Link className="button button-outline" href={`/dashboard/reports/${type.toLowerCase()}/${encodeURIComponent(report.id)}/communications`}>Hints ({report.communicationCount})</Link>{isFound && foundReport && !locked && <HandoverButton foundItemId={report.id} />}{locked && <small>This found report has an active claim or Steward handover. Editing or deleting is paused until it is resolved.</small>}</div>
+      <div className="dashboard-report-copy"><span className={`report-kind report-kind-${type.toLowerCase()}`}>{isFound ? "Found" : "Lost"}</span><h3>{report.title}</h3><p>{report.category.name} · {report.location}</p><small>{report.occurredAt?.toLocaleDateString()} · {report.status === "ACTIVE" ? "Active" : "Resolved / closed"}</small><small>Listed on {report.updatedAt.toLocaleDateString()}</small><span className={`report-review-status report-status-${report.moderation.toLowerCase()}`}>{report.moderation === "APPROVED" ? "Approved" : report.moderation === "FLAGGED" ? "Under review" : report.moderation === "BLOCKED" ? "Not published" : "Pending review"}</span>{handoverLabel && <small data-testid="finder-handover-status"><strong>{handoverLabel}</strong>{custodianName ? ` · Custodian: ${custodianName}` : ""}{custodianLocation ? ` (${custodianLocation})` : ""}{handoverTimestamp ? ` · ${handoverTimestamp.toLocaleString()}` : ""}</small>}<Link className="button button-outline" href={`/items/${type.toLowerCase()}/${report.id}`}>View report</Link></div>
+      <div className="dashboard-report-actions"><ReportActions id={report.id} type={type} status={report.status} locked={locked} /><Link className="button button-outline" href={`/dashboard/reports/${type.toLowerCase()}/${encodeURIComponent(report.id)}/communications`}>Hints ({report.communicationCount})</Link>{isFound && foundReport && !locked && <HandoverButton foundItemId={report.id} />}{locked && <small>This found report has an active claim or Custodian handover. Editing or deleting is paused until it is resolved.</small>}</div>
     </article>;
   };
   const claimCount = sentClaims + receivedClaims;
