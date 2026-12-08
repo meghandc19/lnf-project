@@ -419,7 +419,16 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
     <aside className="zoro-panel" role="dialog" aria-label="ZORO AI Assistant">
       <header className="zoro-panel-header">
         <div className="zoro-panel-title">
-          <span className="zoro-avatar" aria-hidden="true">✦</span>
+          <span className="zoro-avatar" aria-hidden="true">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/img/zoro-launcher.webp"
+              alt=""
+              width={26}
+              height={26}
+              decoding="async"
+            />
+          </span>
           <div>
             <strong>ZORO</strong>
             <span>REVOK AI Assistant</span>

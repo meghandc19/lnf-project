@@ -12,9 +12,9 @@ export default function ZoroMount() {
   const [open, setOpen] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
 
-  function toggleOpen() {
+  function openAssistant() {
     setHasLoaded(true);
-    setOpen((prev) => !prev);
+    setOpen(true);
   }
 
   return (
@@ -24,11 +24,20 @@ export default function ZoroMount() {
         <button
           type="button"
           className="zoro-fab"
-          onClick={toggleOpen}
+          onClick={openAssistant}
           aria-label="Open ZORO AI Assistant"
+          title="Ask ZORO AI"
         >
-          <span className="zoro-fab-dot" aria-hidden="true">✦</span>
-          <span className="zoro-fab-text">Ask ZORO</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/img/zoro-launcher.webp"
+            alt="ZORO AI Assistant"
+            width={42}
+            height={42}
+            decoding="async"
+            className="zoro-fab-logo"
+          />
+          <span className="zoro-fab-badge" aria-hidden="true">AI</span>
         </button>
       )}
     </>

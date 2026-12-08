@@ -1592,47 +1592,88 @@ body { background: var(--paper); color: var(--ink); font-family: var(--font-body
    ZORO AI Assistant, Recommended Matches, Cropper & Admin AI Notifications
    ========================================================================== */
 
+@keyframes zoro-logo-spin-cycle {
+  0% {
+    transform: rotate(0deg);
+  }
+  8.2% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
 .zoro-fab {
   position: fixed;
-  right: 16px;
-  bottom: 18px;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(18px, calc(14px + env(safe-area-inset-bottom)));
   z-index: 55;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 18px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 8px;
+  border: 1.5px solid #c5dfd0;
   border-radius: 999px;
-  background: linear-gradient(135deg, var(--green) 0%, var(--green-deep) 100%);
-  color: #fff;
-  font-weight: 600;
-  font-size: 14px;
-  letter-spacing: 0.01em;
-  box-shadow: 0 10px 26px rgba(7, 91, 55, 0.34);
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(16, 43, 32, 0.16), 0 2px 6px rgba(8, 124, 72, 0.14);
   cursor: pointer;
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 .zoro-fab:hover {
   transform: translateY(-2px);
-  box-shadow: 0 14px 32px rgba(7, 91, 55, 0.42);
+  border-color: var(--green);
+  box-shadow: 0 12px 28px rgba(16, 43, 32, 0.2), 0 3px 10px rgba(8, 124, 72, 0.2);
 }
-.zoro-fab-dot {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
+.zoro-fab:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.zoro-fab-logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform-origin: center;
+  will-change: transform;
+  animation: zoro-logo-spin-cycle 11s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+  user-select: none;
+}
+.zoro-fab-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  padding: 1px 5px;
+  border: 1.5px solid #ffffff;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
-  font-size: 13px;
+  background: var(--green);
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+  box-shadow: 0 2px 6px rgba(7, 91, 55, 0.28);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zoro-fab,
+  .zoro-fab-logo {
+    animation: none;
+    transition: none;
+  }
 }
 
 .zoro-panel {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
   z-index: 65;
-  width: min(calc(100vw - 32px), 410px);
-  height: min(82vh, 620px);
+  width: min(calc(100% - 32px), 410px);
+  height: min(82dvh, 620px);
+  max-height: calc(100dvh - env(safe-area-inset-top) - 20px);
   display: flex;
   flex-direction: column;
   border: 1px solid var(--line);
@@ -1659,11 +1700,18 @@ body { background: var(--paper); color: var(--ink); font-family: var(--font-body
 .zoro-avatar {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
+  padding: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
-  font-size: 16px;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+.zoro-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
 .zoro-panel-title strong {
   display: block;
@@ -1971,15 +2019,19 @@ body { background: var(--paper); color: var(--ink); font-family: var(--font-body
 
 @media (max-width: 640px) {
   .zoro-fab {
-    right: 12px;
-    bottom: 14px;
-    padding: 10px 14px;
-    font-size: 13px;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(14px, calc(12px + env(safe-area-inset-bottom)));
+    width: 52px;
+    height: 52px;
+    padding: 7px;
   }
   .zoro-panel {
     inset: auto 0 0 0;
-    width: 100vw;
-    height: min(86vh, 640px);
+    width: 100%;
+    max-width: 100%;
+    height: min(84dvh, 640px);
+    max-height: calc(100dvh - env(safe-area-inset-top) - 8px);
+    padding-bottom: env(safe-area-inset-bottom);
     border-radius: 20px 20px 0 0;
     border-left: 0;
     border-right: 0;
