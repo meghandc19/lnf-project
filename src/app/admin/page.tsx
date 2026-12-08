@@ -9,6 +9,7 @@ import StewardManagement from "@/components/admin/StewardManagement";
 import UserReportDecision from "@/components/admin/UserReportDecision";
 import ReportSubmitterControls from "@/components/admin/ReportSubmitterControls";
 import AdminRecentActivity from "@/components/admin/AdminRecentActivity";
+import AdminAiNotifications from "@/components/admin/AdminAiNotifications";
 import styles from "./AdminPages.module.css";
 
 const dateFormatter = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
@@ -19,8 +20,8 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
   const resolvedParams = await searchParams;
   const requestedView = resolvedParams?.view ?? "home";
   const filterUserId = resolvedParams?.userId?.trim() || "";
-  const view = ["home", "users", "restricted", "banned", "needs-review", "claims", "messages", "stewards"].includes(requestedView) ? requestedView : "home";
-  const [totalUsers, restrictedUsers, bannedUsers, lostReports, foundReports, pendingLost, pendingFound, unresolvedUserReports, activity, users] = await Promise.all([
+  const view = ["home", "users", "restricted", "banned", "needs-review", "claims", "messages", "stewards", "ai-notifications"].includes(requestedView) ? requestedView : "home";
+  const [totalUsers, restrictedUsers, bannedUsers, lostReports, foundReports, pendingLost, pendingFound, unresolvedUserReports, unreviewedAiAlerts, activity, users] = await Promise.all([
     prisma.user.count({ where: { role: { not: "SUPER_ADMIN" } } }),
     prisma.user.count({ where: { status: "RESTRICTED", role: { not: "SUPER_ADMIN" } } }),
     prisma.user.count({ where: { status: "BANNED", role: { not: "SUPER_ADMIN" } } }),
@@ -29,6 +30,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
     prisma.lostItem.count({ where: { deletedAt: null, moderation: { in: ["PENDING", "FLAGGED"] } } }),
     prisma.foundItem.count({ where: { deletedAt: null, moderation: { in: ["PENDING", "FLAGGED"] } } }),
     prisma.userReport.count({ where: { adminDecision: null } }),
+    prisma.aiObservation.count({ where: { reviewedByAdmin: false } }),
     prisma.auditLog.findMany({ where: { OR: [{ action: { startsWith: "USER_" } }, { action: { startsWith: "ITEM_" } }, { action: { startsWith: "STEWARD_" } }, { action: "ADMIN_ACTION_UNDONE" }, { action: "CLAIM_DISPUTE_REVIEWED" }, { action: "INITIAL_SUPER_ADMIN_BOOTSTRAPPED" }, { action: "BOOTSTRAP_REMOVE_ADMIN_ROLE" }, { action: "SUPER_ADMIN_TRANSFER" }, { action: "CONFIGURED_SUPER_ADMIN_OWNER_SET" }] }, select: { id: true, action: true, entityType: true, entityId: true, actorId: true, details: true, createdAt: true, actor: { select: { name: true, username: true } } }, orderBy: { createdAt: "desc" }, take: 20 }),
     view === "users" || view === "restricted" || view === "banned" ? prisma.user.findMany({ where: { role: { not: "SUPER_ADMIN" }, ...(view === "restricted" ? { status: "RESTRICTED" } : view === "banned" ? { status: "BANNED" } : {}) }, select: { id: true, name: true, username: true, role: true, status: true, safeKeeperName: true, custodyLocation: true, createdAt: true }, orderBy: { createdAt: "desc" }, take: 50 }) : Promise.resolve([]),
   ]);
@@ -56,6 +58,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
     { label: "Needs review", count: unresolvedUserReports, href: "/admin?view=needs-review", view: "needs-review" },
     { label: "Lost awaiting review", count: pendingLost, href: "/admin/reports?type=LOST&mode=pending", view: "lost-pending" },
     { label: "Found awaiting review", count: pendingFound, href: "/admin/reports?type=FOUND&mode=pending", view: "found-pending" },
+    { label: "AI Notifications", count: unreviewedAiAlerts, href: "/admin?view=ai-notifications", view: "ai-notifications" },
   ] as const;
 
   return <div className="site-page">
@@ -67,7 +70,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
         {metrics.map((metric) => <Link className={`admin-metric admin-metric-link${view === metric.view ? " is-selected" : ""}`} href={metric.href} key={metric.view}><span>{metric.label}</span><strong>{metric.count}</strong><small>Open list →</small></Link>)}
       </section>
 
-      <nav className="admin-tools-nav" aria-label="Other administration tools"><Link className={view === "claims" ? "is-current" : ""} href="/admin?view=claims">Claims &amp; recovery</Link><Link className={view === "messages" ? "is-current" : ""} href="/admin?view=messages">Messages</Link><Link className={view === "stewards" ? "is-current" : ""} href="/admin?view=stewards">Safe-Keeper management</Link><Link href="/admin/security">Security &amp; settings</Link>{view !== "home" && <Link href="/admin">Admin overview</Link>}</nav>
+      <nav className="admin-tools-nav" aria-label="Other administration tools"><Link className={view === "ai-notifications" ? "is-current" : ""} href="/admin?view=ai-notifications">AI Notifications{unreviewedAiAlerts > 0 ? ` (${unreviewedAiAlerts})` : ""}</Link><Link className={view === "claims" ? "is-current" : ""} href="/admin?view=claims">Claims &amp; recovery</Link><Link className={view === "messages" ? "is-current" : ""} href="/admin?view=messages">Messages</Link><Link className={view === "stewards" ? "is-current" : ""} href="/admin?view=stewards">Safe-Keeper management</Link><Link href="/admin/security">Security &amp; settings</Link>{view !== "home" && <Link href="/admin">Admin overview</Link>}</nav>
 
       {(view === "users" || view === "restricted" || view === "banned") && <section className="admin-content-panel"><div className="admin-section-heading"><div><p className="eyebrow">Account management</p><h2>{view === "restricted" ? "Restricted users" : view === "banned" ? "Banned users" : "Registered users"}</h2><p>Search, filter, sort, inspect account details, and manage eligible accounts. Registered users includes banned and deleted accounts.</p></div></div><AdminUserManagement key={view} users={users} isSuperAdmin={admin.role === "SUPER_ADMIN"} actorEmail={admin.role === "SUPER_ADMIN" ? admin.email : undefined} initialStatus={selectedStatus} /></section>}
 
@@ -82,6 +85,7 @@ export default async function AdminPage({ searchParams }: { searchParams?: Promi
       })}{adminMessages.length === 0 && <p>No report messages match this filter.</p>}</div></section>}
 
       {view === "stewards" && <StewardManagement />}
+      {view === "ai-notifications" && <AdminAiNotifications />}
       {view === "home" && <AdminRecentActivity events={activity} adminId={admin.id} isSuperAdmin={admin.role === "SUPER_ADMIN"} referenceTime={new Date().toISOString()} />}
       <div className="admin-note"><strong>Review queue:</strong> {pendingLost + pendingFound} item reports are awaiting moderation. <Link href="/admin/reports?type=LOST&amp;mode=pending" className="text-link">Open pending lost reports →</Link></div>
     </main>

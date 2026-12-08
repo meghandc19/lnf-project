@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { analyzeProfilePhotoBytes } from "@/lib/ai/analysis";
 import { requireActiveUser } from "@/lib/auth/guards";
 import { handleApiError } from "@/lib/api/handle-error";
 import { prisma } from "@/lib/prisma";
@@ -24,6 +26,7 @@ export async function POST(request: Request) {
     if (!(file instanceof File)) return Response.json({ message: "Choose a photo to upload." }, { status: 400 });
 
     const stored = await storeImage("profiles", file, IMAGE_LIMITS.profile);
+    const photoBytes = new Uint8Array(await file.arrayBuffer());
     try {
       const updated = await prisma.user.update({
         where: { id: user.id },
@@ -34,6 +37,13 @@ export async function POST(request: Request) {
       if (oldKey) {
         try { await removeStoredImage(oldKey); } catch { /* Keep the saved photo valid if old-file cleanup fails. */ }
       }
+      after(async () => {
+        try {
+          await analyzeProfilePhotoBytes({ userId: user.id, bytes: photoBytes, mimeType: stored.mimeType });
+        } catch {
+          // Non-blocking AI safety scan.
+        }
+      });
       return Response.json({ ok: true, image: updated.image });
     } catch (error) {
       await removeStoredImage(stored.storageKey);
@@ -58,6 +68,7 @@ export async function DELETE(request: Request) {
 
     const oldKey = user.image?.match(/^\/(?:api\/uploads|uploads)\/(profiles\/[a-f0-9-]+\.(?:jpg|png|webp|gif|bmp|avif|heic|heif))$/i)?.[1];
     await prisma.user.update({ where: { id: user.id }, data: { image: null }, select: { id: true } });
+    await prisma.aiObservation.deleteMany({ where: { targetType: "PROFILE_IMAGE", targetId: user.id } }).catch(() => undefined);
     if (oldKey) {
       try { await removeStoredImage(oldKey); } catch { /* The profile is already cleared; stale-file cleanup can be retried separately. */ }
     }

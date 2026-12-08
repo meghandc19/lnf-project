@@ -10,6 +10,7 @@ import LogoutButton from "@/components/auth/LogoutButton";
 import { indianPhoneSchema, normalizeIndianPhone } from "@/lib/validation/common";
 import InventoryManager, { type InventoryEntry } from "@/components/profile/InventoryManager";
 import FriendManager from "@/components/profile/FriendManager";
+import ProfilePhotoCropper from "@/components/profile/ProfilePhotoCropper";
 
 type ProfileData = { name: string; username: string | null; about: string | null; image: string | null; phoneNumber: string | null; phoneNumberVerified: boolean };
 
@@ -23,6 +24,7 @@ export default function ProfileEditor({ user, inventory, canEdit, hasGoogleAuth 
   const [uploading, setUploading] = useState(false);
   const [removingPhoto, setRemovingPhoto] = useState(false);
   const [photoActionsOpen, setPhotoActionsOpen] = useState(false);
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   const [phoneNumber, setPhoneNumber] = useState(user.phoneNumber ?? "");
   const [phoneVerified, setPhoneVerified] = useState(user.phoneNumberVerified);
   const [newPhone, setNewPhone] = useState("");
@@ -86,6 +88,18 @@ export default function ProfileEditor({ user, inventory, canEdit, hasGoogleAuth 
     }
   }
 
+  function selectPhotoForCrop(file?: File) {
+    if (!file || !canEdit) return;
+    const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
+    const recognizedImage = file.type.startsWith("image/") || [".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".bmp", ".heic", ".heif"].includes(extension);
+    if (!recognizedImage || file.size > 12 * 1024 * 1024 || file.size === 0) {
+      setMessage("Choose a valid image (up to 12 MB) to crop and upload.");
+      return;
+    }
+    setMessage("");
+    setPendingCropFile(file);
+  }
+
   async function uploadPhoto(file?: File) {
     if (!file || !canEdit) return;
     const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
@@ -106,6 +120,7 @@ export default function ProfileEditor({ user, inventory, canEdit, hasGoogleAuth 
         return;
       }
       setImage(result.image ?? "");
+      setPendingCropFile(null);
       setMessage("Photo uploaded. Save your profile to keep your other changes.");
       router.refresh();
     } catch {
@@ -384,10 +399,20 @@ export default function ProfileEditor({ user, inventory, canEdit, hasGoogleAuth 
           <div><strong>Profile photo</strong><p>Profile photos are public. Remove location metadata before uploading.</p></div>
         </div>
         {canEdit && photoActionsOpen && <div className="profile-photo-actions">
-          <label className="button button-outline profile-photo-change">{uploading ? "Uploading photo…" : "Change photo"}<input type="file" accept="image/*" className="visually-hidden" disabled={uploading} onChange={(event) => { void uploadPhoto(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>
+          <label className="button button-outline profile-photo-change">{uploading ? "Uploading photo…" : "Change photo"}<input type="file" accept="image/*" className="visually-hidden" disabled={uploading} onChange={(event) => { selectPhotoForCrop(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>
           {image && <button className="button button-outline profile-photo-remove" type="button" disabled={uploading || removingPhoto} onClick={() => void removePhoto()}>Remove photo</button>}
-          <span>Common image formats · up to 3 MB</span>
+          <span>Common image formats · crop before upload</span>
         </div>}
+        {canEdit && pendingCropFile && (
+          <ProfilePhotoCropper
+            key={`${pendingCropFile.name}-${pendingCropFile.size}-${pendingCropFile.lastModified}`}
+            file={pendingCropFile}
+            busy={uploading}
+            onCancel={() => setPendingCropFile(null)}
+            onReplaceFile={(nextFile) => selectPhotoForCrop(nextFile)}
+            onConfirm={(croppedFile) => uploadPhoto(croppedFile)}
+          />
+        )}
         <label className="auth-field">Display name
           <input type="text" autoComplete="name" minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} disabled={!canEdit} required />
         </label>

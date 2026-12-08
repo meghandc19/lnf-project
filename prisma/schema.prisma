@@ -88,6 +88,20 @@ enum ModerationStatus {
   BLOCKED
 }
 
+enum AiTargetType {
+  LOST_ITEM
+  FOUND_ITEM
+  REPORT_MESSAGE
+  CLAIM_MESSAGE
+  PROFILE_IMAGE
+}
+
+enum AiRiskLevel {
+  LOOKS_OK
+  NEEDS_REVIEW
+  SUSPICIOUS
+}
+
 model User {
   id        String  @id @default(cuid())
   name      String
@@ -131,6 +145,7 @@ model User {
   receivedFriendships Friendship[] @relation("FriendshipRecipient")
   sentReportMessages ReportMessage[] @relation("ReportMessageSender")
   ownedReportMessages ReportMessage[] @relation("ReportMessageOwner")
+  aiObservations AiObservation[]
 
   sessions Session[]
   accounts Account[]
@@ -589,4 +604,34 @@ model UserDeletionRecord {
 
   @@index([originalUserId])
   @@index([deletedBy])
+}
+
+model AiObservation {
+  id                     String       @id @default(cuid())
+  targetType             AiTargetType
+  targetId               String
+  userId                 String?
+  status                 String       @default("COMPLETED")
+  riskLevel              AiRiskLevel  @default(NEEDS_REVIEW)
+  recommendation         String       @default("NEEDS_HUMAN_REVIEW")
+  summary                String
+  textAnalysis           String?
+  imageAnalysis          String?
+  descriptionMatch       Boolean?
+  aiGeneratedSuspected   Boolean      @default(false)
+  inappropriateSuspected Boolean      @default(false)
+  identityDocSuspected   Boolean      @default(false)
+  indicators             Json?
+  duplicateMatches       Json?
+  modelUsed              String?      @db.VarChar(80)
+  errorMessage           String?
+  reviewedByAdmin        Boolean      @default(false)
+  analyzedAt             DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([targetType, targetId])
+  @@index([reviewedByAdmin, riskLevel, analyzedAt])
+  @@index([targetType, analyzedAt])
 }

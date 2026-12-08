@@ -9,6 +9,8 @@ import LogoutButton from "@/components/auth/LogoutButton";
 import StewardDashboard from "@/components/claims/HandoverControls";
 import { HandoverButton } from "@/components/claims/HandoverControls";
 import { ReportActions } from "@/components/reports/ReportManagement";
+import RecommendedMatchesSection from "@/components/items/RecommendedMatchesSection";
+import { getRecommendedMatchesForUser } from "@/lib/ai/recommendations";
 import styles from "./AccountPages.module.css";
 
 export const dynamic = "force-dynamic";
@@ -19,12 +21,13 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
   const view = (await searchParams)?.view;
   const showKind = view === "lost" || view === "found" ? view.toUpperCase() : null;
   const participant = { is: { participants: { some: { userId: user.id, deletedAt: null } } } };
-  const [lostCount, foundCount, sentClaims, receivedClaims, sentHints] = await Promise.all([
+  const [lostCount, foundCount, sentClaims, receivedClaims, sentHints, recommendedMatches] = await Promise.all([
     prisma.lostItem.count({ where: { userId: user.id, deletedAt: null } }),
     prisma.foundItem.count({ where: { userId: user.id, deletedAt: null } }),
     prisma.claim.count({ where: { userId: user.id, foundItemId: { not: null }, foundItem: { userId: { not: user.id } }, conversation: participant } }),
     prisma.claim.count({ where: { foundItem: { userId: user.id }, userId: { not: user.id }, conversation: participant } }),
     prisma.reportMessage.findMany({ where: { senderId: user.id, parentMessageId: null, kind: "HINT" }, orderBy: { createdAt: "desc" }, take: 50, include: { sender: { select: { name: true } }, replies: { orderBy: { createdAt: "asc" }, take: 100, include: { sender: { select: { name: true } } } }, lostItem: { select: { id: true, title: true, deletedAt: true } }, foundItem: { select: { id: true, title: true, deletedAt: true } } } }),
+    getRecommendedMatchesForUser(user.id).catch(() => []),
   ]);
   const [lostRows, foundRows] = await Promise.all([
     showKind === "LOST"
@@ -115,6 +118,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
       <Link className="button button-outline" href="/dashboard/claims">Claims</Link>
       {user.role === "REVOK_STEWARD" && <Link className="button button-outline" href="/handover">Safe-Keeper Desk</Link>}
     </nav>
+    <RecommendedMatchesSection matches={recommendedMatches} variant="dashboard" />
     {showKind ? <section className="dashboard-reports" aria-labelledby="dashboard-reports-title"><div className="dashboard-section-heading"><div><p className="eyebrow">Your history</p><h2 id="dashboard-reports-title">My {showKind === "LOST" ? "Lost" : "Found"} Reports</h2></div><div className="button-row"><Link className="button button-outline" href="/dashboard">Dashboard</Link><Link className="button button-primary" href={showKind === "LOST" ? "/report/lost" : "/report/found"}>Report {showKind.toLowerCase()}</Link></div></div>
       {reports.length ? <div className="dashboard-report-list">{reports.map(renderReport)}</div> : <div className="empty-state dashboard-empty"><h2>No {showKind.toLowerCase()} reports yet.</h2><p>Your reports will appear here after you submit one.</p></div>}
     </section> : null}

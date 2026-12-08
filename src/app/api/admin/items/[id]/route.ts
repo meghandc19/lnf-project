@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { syncMatchesForApprovedItem } from "@/lib/ai/recommendations";
 import { requireAdmin } from "@/lib/auth/guards";
 import { handleApiError } from "@/lib/api/handle-error";
 import { prisma } from "@/lib/prisma";
@@ -39,6 +41,24 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         }
       }
     });
+    await prisma.aiObservation.updateMany({
+      where: {
+        targetType: type === "LOST" ? "LOST_ITEM" : "FOUND_ITEM",
+        targetId: id,
+      },
+      data: { reviewedByAdmin: true },
+    }).catch(() => undefined);
+
+    if (parsed.data.status === "APPROVED") {
+      after(async () => {
+        try {
+          await syncMatchesForApprovedItem({ type, itemId: id });
+        } catch {
+          // Non-blocking match sync.
+        }
+      });
+    }
+
     return Response.json({ ok: true, status: parsed.data.status });
   } catch (error) { return handleApiError(error); }
 }

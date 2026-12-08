@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { analyzeItemReport } from "@/lib/ai/analysis";
 import { requirePhoneVerified } from "@/lib/auth/guards";
 import { handleApiError } from "@/lib/api/handle-error";
 import { reportSchema } from "@/lib/items/report-validation";
@@ -208,6 +210,14 @@ export async function POST(request: Request) {
         });
       }
       return { created: reportRecord, handover: createdHandover };
+    });
+
+    after(async () => {
+      try {
+        await analyzeItemReport({ type: parsed.data.type, itemId: created.id });
+      } catch {
+        // Non-blocking AI analysis; failures must never affect item submission.
+      }
     });
 
     return Response.json(

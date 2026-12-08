@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { z } from "zod";
+import { analyzeCommunicationMessage } from "@/lib/ai/analysis";
 import { handleApiError } from "@/lib/api/handle-error";
 import { requireActiveUser, requirePhoneVerified } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
@@ -47,6 +49,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ cla
     const recipientId = user.id === claim.userId ? claim.foundItem.userId : claim.userId;
     const recipientIsVisible = await prisma.conversationParticipant.findFirst({ where: { conversationId: claim.conversation.id, userId: recipientId, deletedAt: null }, select: { id: true } });
     if (recipientIsVisible) await prisma.notification.create({ data: { userId: recipientId, type: "MESSAGE", title: "New claim message", message: `There is a new message about “${claim.foundItem.title}”.`, claimId: claim.id } });
+    const itemTitle = claim.foundItem.title;
+    after(async () => {
+      try {
+        await analyzeCommunicationMessage({
+          targetType: "CLAIM_MESSAGE",
+          messageId: message.id,
+          userId: user.id,
+          body: body.data.content,
+          contextTitle: itemTitle,
+        });
+      } catch {
+        // Non-blocking AI observation.
+      }
+    });
     return Response.json({ message }, { status: 201 });
   } catch (error) { return handleApiError(error); }
 }

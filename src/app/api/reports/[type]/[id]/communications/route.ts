@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { z } from "zod";
+import { analyzeCommunicationMessage } from "@/lib/ai/analysis";
 import { handleApiError } from "@/lib/api/handle-error";
 import { requireCanBrowse, requirePhoneVerified } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
@@ -110,6 +112,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ typ
       const threadId = message.parentMessageId ?? message.id;
       await tx.notification.create({ data: { userId: recipientId, type: kind === "HINT" ? "REPORT_HINT" : "REPORT_COMMENT", title: kind === "HINT" ? "New private hint" : "New private comment", message: kind === "HINT" ? `${user.name} sent a private hint about “${report.title}”.` : `${user.name} sent a private comment about “${report.title}”.`, reportMessageId: message.id, dedupeKey: `report-message:${message.id}` } });
       return { id: message.id, threadId };
+    });
+    after(async () => {
+      try {
+        await analyzeCommunicationMessage({
+          targetType: "REPORT_MESSAGE",
+          messageId: result.id,
+          userId: user.id,
+          body: input.body,
+          contextTitle: report.title,
+        });
+      } catch {
+        // Non-blocking AI observation.
+      }
     });
     return Response.json({ ok: true, ...result }, { status: 201 });
   } catch (error) {
