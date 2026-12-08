@@ -1,10 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { ITEM_CATEGORIES, LOST_ITEM_CATEGORIES } from "@/lib/items/categories";
-import HandoverCredentialCard, { type HandoverCredentialSummary } from "@/components/claims/HandoverCredentialCard";
+import { type HandoverCredentialSummary } from "@/components/claims/HandoverCredentialCard";
+
+const HandoverCredentialCard = dynamic(() => import("@/components/claims/HandoverCredentialCard"), {
+  ssr: false,
+  loading: () => <p className="notice-card" role="status">Preparing Safe-Keeper QR credential…</p>,
+});
 
 const MAX_IMAGES = 3;
 const MAX_LOST_IMAGE_BYTES = 3 * 1024 * 1024;
@@ -299,7 +305,33 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
 
   return (
     <form className={`report-form${isLost ? " report-form-lost" : " report-form-found"}${hasValidationErrors ? " has-validation-errors" : ""}`} onSubmit={submitReport} noValidate={!isLost}>
-      {isLost ? <label className="auth-field">Item name<input name="title" required minLength={3} maxLength={100} placeholder="e.g. Green backpack" /></label> : <>
+      {isLost ? <>
+        <section className="found-form-section" aria-labelledby="lost-info-heading">
+          <div className="found-section-heading"><span className="found-section-number">01</span><h2 id="lost-info-heading">Item information</h2></div>
+          <label className="auth-field">Item name<input name="title" required minLength={3} maxLength={100} placeholder="e.g. Green backpack" /></label>
+          <label className="auth-field">Category<select name="category" required value={category} onChange={(event) => setCategory(event.target.value)}><option value="" disabled>Select a category</option>{LOST_ITEM_CATEGORIES.map((itemCategory) => <option key={itemCategory} value={itemCategory}>{itemCategory}</option>)}</select></label>
+          {category === "Other" && <label className="auth-field">What kind of item is it? <small>(optional)</small><input name="otherItemType" maxLength={80} placeholder="e.g. Umbrella, water bottle" /></label>}
+          <div className="report-field-grid"><label className="auth-field">Brand <small>(optional)</small><input name="brand" maxLength={100} placeholder="Brand or maker" /></label><label className="auth-field">Color <span className="report-required">Required</span><input name="color" maxLength={80} placeholder="Main color" required /></label></div>
+        </section>
+        <section className="found-form-section" aria-labelledby="lost-desc-heading">
+          <div className="found-section-heading"><span className="found-section-number">02</span><h2 id="lost-desc-heading">Description</h2></div>
+          <label className="auth-field">Describe the item<textarea name="description" required minLength={10} maxLength={2000} rows={3} placeholder="Visible features, colors, stickers, or marks that help identify it." /></label>
+          <p className="report-safety-note">Never share passwords, OTPs, PINs, or private ID numbers.</p>
+        </section>
+        <section className="found-form-section" aria-labelledby="lost-where-heading">
+          <div className="found-section-heading"><span className="found-section-number">03</span><h2 id="lost-where-heading">Location and date/time</h2></div>
+          <label className="auth-field">Last seen at<input name="location" required minLength={3} maxLength={180} placeholder="e.g. KVG College library" /><small className="report-field-help">Use a public place or landmark, not your home address.</small></label>
+          <label className="auth-field">Date and time lost<input name="occurredAt" type="datetime-local" max={localDateTimeValue()} defaultValue={localDateTimeValue()} required /><span className="report-checkbox-row"><input name="occurredAtApproximate" type="checkbox" value="true" /> <span>This date and time is approximate</span></span></label>
+        </section>
+        <section className="found-form-section" aria-labelledby="lost-photos-heading">
+          <div className="found-section-heading"><span className="found-section-number">04</span><h2 id="lost-photos-heading">Photos</h2></div>
+          {lostPhotos}
+        </section>
+        <section className="found-form-section" aria-labelledby="lost-private-heading">
+          <div className="found-section-heading"><span className="found-section-number">05</span><h2 id="lost-private-heading">Private ownership details</h2></div>
+          <label className="auth-field">Private ownership detail <small>(optional)</small><textarea name="privateDetails" maxLength={1000} rows={2} placeholder="A detail only the real owner would know." /><small className="report-field-help">Kept private and never shown in public search results.</small></label>
+        </section>
+      </> : <>
         <section className="found-form-section" aria-labelledby="found-photo-heading"><div className="found-section-heading"><span className="found-section-number">01</span><h2 id="found-photo-heading">Item Photo</h2></div>{foundPhotos}</section>
         <section className="found-form-section" aria-labelledby="found-info-heading"><div className="found-section-heading"><span className="found-section-number">02</span><h2 id="found-info-heading">Item information</h2></div>
           <label className="auth-field">What did you find?<input name="title" required minLength={3} maxLength={100} placeholder="E.g., Black water bottle" /></label>
@@ -384,18 +416,11 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
             </div>
           )}
         </section>
-        {<label className="auth-field">Private identifying detail <small>(optional)</small><textarea name="privateDetails" maxLength={1000} rows={2} placeholder="A private detail that can help confirm ownership" /></label>}
+        <section className="found-form-section" aria-labelledby="found-private-heading">
+          <div className="found-section-heading"><span className="found-section-number">05</span><h2 id="found-private-heading">Private identifying detail</h2></div>
+          <label className="auth-field">Private detail <small>(optional)</small><textarea name="privateDetails" maxLength={1000} rows={2} placeholder="A private detail that can help confirm ownership" /></label>
+        </section>
       </>}
-      {isLost ? <>
-        <label className="auth-field">Category<select name="category" required value={category} onChange={(event) => setCategory(event.target.value)}><option value="" disabled>Select a category</option>{LOST_ITEM_CATEGORIES.map((itemCategory) => <option key={itemCategory} value={itemCategory}>{itemCategory}</option>)}</select></label>
-        {category === "Other" && <label className="auth-field">What kind of item is it? <small>(optional)</small><input name="otherItemType" maxLength={80} placeholder="e.g. Umbrella, water bottle, lunch box" /></label>}
-        <div className="report-field-grid"><label className="auth-field">Brand <small>(optional)</small><input name="brand" maxLength={100} placeholder="Brand or maker" /></label><label className="auth-field">Color <span className="report-required">Required</span><input name="color" maxLength={80} placeholder="Main color" required /></label></div>
-        <label className="auth-field">Description<textarea name="description" required minLength={10} maxLength={2000} rows={4} placeholder="Describe visible features, color patterns, stickers, or damage that may help someone recognize the item." /></label><p className="report-safety-note">Never share passwords, OTPs, PINs, bank details, or other sensitive personal information.</p>
-        <label className="auth-field">Last seen at<input name="location" required minLength={3} maxLength={180} placeholder="e.g. KVG College library" /><small className="report-field-help">Use a public place or general landmark. Do not enter your home address.</small></label>
-        <label className="auth-field">Date and time lost<input name="occurredAt" type="datetime-local" max={localDateTimeValue()} defaultValue={localDateTimeValue()} required /><span className="report-checkbox-row"><input name="occurredAtApproximate" type="checkbox" value="true" /> <span>This date and time is approximate</span></span></label>
-        {lostPhotos}
-        <label className="auth-field">Private ownership detail (optional)<textarea name="privateDetails" maxLength={1000} rows={2} placeholder="Add a detail only the real owner is likely to know." /><small className="report-field-help">This detail is private and must never appear in public search results or public item pages.</small></label>
-      </> : null}
       {message && <p className={`auth-message${submitted ? " found-success-message" : ""}`} role={submitted ? "status" : "alert"} aria-live="polite">{message}{submitted && <> <Link href="/dashboard">View dashboard</Link></>}</p>}
       {submitted && isLost && submittedReportId && <Link className="button button-outline" href={`/items/lost/${submittedReportId}`}>Review report and possible matches</Link>}
       {submitted && !isLost && submittedHandover && <HandoverCredentialCard handover={submittedHandover} />}

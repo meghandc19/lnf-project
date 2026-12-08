@@ -89,7 +89,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
         ? latestHandover?.createdAt
         : foundReport?.custodyReceivedAt ?? latestHandover?.respondedAt ?? null;
     return <article className="dashboard-report-card" key={`${type}-${report.id}`}>
-      {report.images[0] ? <Image className="dashboard-report-image" src={report.images[0].url} width={120} height={100} alt="" unoptimized /> : <div className="dashboard-report-image dashboard-report-placeholder" aria-hidden="true">✳</div>}
+      {report.images[0] ? <Image className="dashboard-report-image" src={report.images[0].url} width={120} height={100} loading="lazy" decoding="async" alt="" unoptimized /> : <div className="dashboard-report-image dashboard-report-placeholder" aria-hidden="true">✳</div>}
       <div className="dashboard-report-copy"><span className={`report-kind report-kind-${type.toLowerCase()}`}>{isFound ? "Found" : "Lost"}</span><h3>{report.title}</h3><p>{report.category.name} · {report.location}</p><small>{report.occurredAt?.toLocaleDateString()} · {report.status === "ACTIVE" ? "Active" : "Resolved / closed"}</small><small>Listed on {report.updatedAt.toLocaleDateString()}</small><span className={`report-review-status report-status-${report.moderation.toLowerCase()}`}>{report.moderation === "APPROVED" ? "Approved" : report.moderation === "FLAGGED" ? "Under review" : report.moderation === "BLOCKED" ? "Not published" : "Pending review"}</span>{handoverLabel && <small data-testid="finder-handover-status"><strong>{handoverLabel}</strong>{custodianName ? ` · Safe-Keeper: ${custodianName}` : ""}{custodianLocation ? ` (${custodianLocation})` : ""}{handoverTimestamp ? ` · ${handoverTimestamp.toLocaleString()}` : ""}</small>}<Link className="button button-outline" href={`/items/${type.toLowerCase()}/${report.id}`}>View report</Link></div>
       <div className="dashboard-report-actions"><ReportActions id={report.id} type={type} status={report.status} locked={locked} /><Link className="button button-outline" href={`/dashboard/reports/${type.toLowerCase()}/${encodeURIComponent(report.id)}/communications`}>Hints ({report.communicationCount})</Link>{isFound && foundReport && !locked && <HandoverButton foundItemId={report.id} />}{locked && <small>This found report has an active claim or Safe-Keeper handover. Editing or deleting is paused until it is resolved.</small>}</div>
     </article>;
@@ -104,10 +104,17 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     </section>
     {user.status === "RESTRICTED" && <div className="notice-card" role="status"><strong>Browsing access</strong><p>Your account is restricted. You can browse available information, but protected actions are disabled.</p></div>}
     <section className="dashboard-stats" aria-label="Your account activity">
-      <Link href="/dashboard?view=lost" aria-label={`${lostCount} lost reports`}><span>Lost Reports</span><strong>{lostCount}</strong><small>View your lost reports →</small></Link>
-      <Link href="/dashboard?view=found" aria-label={`${foundCount} found reports`}><span>Found Reports</span><strong>{foundCount}</strong><small>View your found reports →</small></Link>
-      <Link href="/dashboard/claims?view=sent" aria-label={`${claimCount} claim requests`}><span>Claim Requests</span><strong>{claimCount}</strong><small>Open claims →</small></Link>
+      <Link href="/dashboard?view=lost" aria-label={`${lostCount} lost reports`}><span>Lost Reports</span><strong>{lostCount}</strong><small>View lost →</small></Link>
+      <Link href="/dashboard?view=found" aria-label={`${foundCount} found reports`}><span>Found Reports</span><strong>{foundCount}</strong><small>View found →</small></Link>
+      <Link href="/dashboard/claims?view=sent" aria-label={`${claimCount} claim requests`}><span>Claims</span><strong>{claimCount}</strong><small>Open claims →</small></Link>
     </section>
+    <nav className="dashboard-shortcuts" aria-label="Quick actions">
+      <Link className="button button-primary" href="/report/lost">Report Lost</Link>
+      <Link className="button button-primary" href="/report/found">Report Found</Link>
+      <Link className="button button-outline" href="/items">Search Items</Link>
+      <Link className="button button-outline" href="/dashboard/claims">Claims</Link>
+      {user.role === "REVOK_STEWARD" && <Link className="button button-outline" href="/handover">Safe-Keeper Desk</Link>}
+    </nav>
     {showKind ? <section className="dashboard-reports" aria-labelledby="dashboard-reports-title"><div className="dashboard-section-heading"><div><p className="eyebrow">Your history</p><h2 id="dashboard-reports-title">My {showKind === "LOST" ? "Lost" : "Found"} Reports</h2></div><div className="button-row"><Link className="button button-outline" href="/dashboard">Dashboard</Link><Link className="button button-primary" href={showKind === "LOST" ? "/report/lost" : "/report/found"}>Report {showKind.toLowerCase()}</Link></div></div>
       {reports.length ? <div className="dashboard-report-list">{reports.map(renderReport)}</div> : <div className="empty-state dashboard-empty"><h2>No {showKind.toLowerCase()} reports yet.</h2><p>Your reports will appear here after you submit one.</p></div>}
     </section> : null}

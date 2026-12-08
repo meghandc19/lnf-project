@@ -5,38 +5,69 @@
 }
 
 .dashboardPage {
-  padding-top: clamp(24px, 4vw, 48px);
+  padding-top: clamp(16px, 3vw, 36px);
 }
 
 .dashboardPage :global(.dashboard-user-header) {
   min-width: 0;
-  box-shadow: 0 8px 24px rgb(16 52 34 / 4%);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+.dashboardPage :global(.dashboard-shortcuts) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.dashboardPage :global(.dashboard-shortcuts .button) {
+  min-height: 42px;
+  padding: 0 12px;
+  font-size: 13px;
 }
 
 .dashboardPage :global(.dashboard-report-card) {
   min-width: 0;
-  grid-template-columns: minmax(88px, 140px) minmax(0, 1fr) minmax(150px, 210px);
+  grid-template-columns: minmax(84px, 120px) minmax(0, 1fr) minmax(140px, 200px);
   align-items: start;
-  gap: 16px;
-  padding: 16px;
-  border-radius: 16px;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 14px;
 }
 
 .dashboardPage :global(.dashboard-report-image) {
   width: 100%;
-  max-width: 140px;
+  max-width: 120px;
   aspect-ratio: 4 / 3;
   height: auto;
   object-fit: cover;
+  border-radius: 10px;
 }
 
 .dashboardPage :global(.dashboard-report-actions .button) {
   width: 100%;
+  min-height: 40px;
+  font-size: 13px;
   justify-content: center;
 }
 
+.dashboardPage :global(.safe-keeper-action-grid) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.dashboardPage :global(.safe-keeper-action-grid .button) {
+  min-height: 40px;
+  padding: 6px 10px;
+  font-size: 13px;
+  width: 100%;
+}
+
 .profilePage {
-  padding-top: clamp(24px, 4vw, 50px);
+  padding-top: clamp(16px, 3vw, 36px);
 }
 
 .profilePage :global(.profile-layout) {
@@ -46,24 +77,26 @@
 .profilePage :global(.profile-card),
 .profilePage :global(.profile-side-card) {
   min-width: 0;
+  border-radius: 14px;
 }
 
 .claimsPage {
-  padding-top: clamp(24px, 4vw, 50px);
+  padding-top: clamp(16px, 3vw, 36px);
 }
 
 .claimsPage :global(.conversation-list-card) {
+  border-radius: 14px;
   transition: border-color .16s ease, box-shadow .16s ease;
 }
 
 .claimsPage :global(.conversation-list-card:hover) {
   border-color: #b4cfba;
-  box-shadow: 0 8px 22px rgb(16 52 34 / 6%);
+  box-shadow: 0 6px 16px rgb(16 52 34 / 6%);
 }
 
 @media (max-width: 800px) {
   .dashboardPage :global(.dashboard-report-card) {
-    grid-template-columns: 100px minmax(0, 1fr);
+    grid-template-columns: 92px minmax(0, 1fr);
   }
 
   .dashboardPage :global(.dashboard-report-actions) {
@@ -80,24 +113,33 @@
   .dashboardPage,
   .profilePage,
   .claimsPage {
-    padding-top: 20px;
+    padding-top: 14px;
+  }
+
+  .dashboardPage :global(.dashboard-shortcuts) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .dashboardPage :global(.dashboard-report-card) {
-    grid-template-columns: 72px minmax(0, 1fr);
+    grid-template-columns: 68px minmax(0, 1fr);
     gap: 10px;
-    padding: 11px;
+    padding: 12px;
   }
 
   .dashboardPage :global(.dashboard-report-image) {
     grid-row: span 2;
-    max-width: 72px;
+    max-width: 68px;
     border-radius: 10px;
   }
 
   .dashboardPage :global(.dashboard-report-actions) {
     grid-column: 1 / -1;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .dashboardPage :global(.safe-keeper-action-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .dashboardPage :global(.dashboard-user-header > .status-chip) {
@@ -110,6 +152,6 @@
   }
 
   .claimsPage :global(.conversation-list-actions) {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

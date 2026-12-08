@@ -163,7 +163,7 @@ export async function POST(request: Request) {
             userId: selectedCustodian.id,
             type: "SYSTEM",
             title: "Handover request",
-            message: `“${reportRecord.title}” was offered for Custodian custody at ${selectedCustodian.custodyLocation}.`,
+            message: `“${reportRecord.title}” was offered for Safe-Keeper custody at ${selectedCustodian.custodyLocation}.`,
             foundItemId: reportRecord.id,
           },
         });

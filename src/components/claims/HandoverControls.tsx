@@ -1,10 +1,15 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import HandoverCredentialCard, { type HandoverCredentialSummary } from "@/components/claims/HandoverCredentialCard";
-import HandoverQrScanner from "@/components/claims/HandoverQrScanner";
+
+const HandoverQrScanner = dynamic(() => import("@/components/claims/HandoverQrScanner"), {
+  ssr: false,
+  loading: () => <p className="notice-card" role="status">Starting QR scanner…</p>,
+});
 
 type Custodian = { id: string; name: string; custodyLocation: string | null };
 type HandoverRequest = {
@@ -493,7 +498,12 @@ export default function StewardDashboard({ autoOpenScanner = false }: { autoOpen
       )}
 
       <h3>Items Awaiting Handover ({pendingRequests.length})</h3>
-      {loading ? <p role="status">Loading handover requests...</p> : requests.length ? requests.map((request) => (
+      {loading ? (
+        <div className="dashboard-claim-card" aria-busy="true">
+          <div className="loading-line" style={{ width: "55%", height: "16px", margin: "0 0 6px" }} />
+          <div className="loading-line" style={{ width: "80%", height: "12px", margin: 0 }} />
+        </div>
+      ) : pendingRequests.length ? pendingRequests.map((request) => (
         <article className="dashboard-claim-card" key={request.id}>
           <strong>{request.foundItem.title}</strong>
           <span>{request.foundItem.category.name} · {request.foundItem.location}</span>
@@ -501,56 +511,58 @@ export default function StewardDashboard({ autoOpenScanner = false }: { autoOpen
             Requested by {request.finder.name}{request.finder.username ? ` · @${request.finder.username}` : ""}
             {request.custodyLocationSnapshot ? ` · At ${request.custodyLocationSnapshot}` : ""}
           </span>
-          <small>{request.status.toLowerCase()}</small>
-          {request.status === "PENDING" && (
-            <div className="button-row">
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={4}
-                aria-label={`4-digit handover code for ${request.foundItem.title}`}
-                placeholder="4-digit code"
-                value={codeInputs[request.id] ?? ""}
-                onChange={(event) =>
-                  setCodeInputs((prev) => ({
-                    ...prev,
-                    [request.id]: event.target.value.replace(/\D/g, "").slice(0, 4),
-                  }))
-                }
-                style={{ width: "120px" }}
-              />
-              <button
-                className="button button-primary"
-                type="button"
-                disabled={Boolean(busyId) || (codeInputs[request.id] ?? "").length !== 4}
-                onClick={() => void resolveByCode(request.id)}
-              >
-                {busyId === request.id ? "Verifying..." : "Verify code"}
-              </button>
-              <button
-                className="button button-outline"
-                type="button"
-                disabled={Boolean(busyId)}
-                onClick={() => void decline(request.id)}
-              >
-                Decline handover
-              </button>
-            </div>
-          )}
+          <div className="button-row">
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              aria-label={`4-digit handover code for ${request.foundItem.title}`}
+              placeholder="4-digit code"
+              value={codeInputs[request.id] ?? ""}
+              onChange={(event) =>
+                setCodeInputs((prev) => ({
+                  ...prev,
+                  [request.id]: event.target.value.replace(/\D/g, "").slice(0, 4),
+                }))
+              }
+              style={{ width: "120px" }}
+            />
+            <button
+              className="button button-primary"
+              type="button"
+              disabled={Boolean(busyId) || (codeInputs[request.id] ?? "").length !== 4}
+              onClick={() => void resolveByCode(request.id)}
+            >
+              {busyId === request.id ? "Verifying..." : "Verify code"}
+            </button>
+            <button
+              className="button button-outline"
+              type="button"
+              disabled={Boolean(busyId)}
+              onClick={() => void decline(request.id)}
+            >
+              Decline
+            </button>
+          </div>
         </article>
-      )) : !message && <p>No Safe-Keeper handover requests yet.</p>}
+      )) : !message && <p>No pending handover requests.</p>}
 
-      <div id="safe-keeper-objects" style={{ marginTop: "20px" }}>
+      <div id="safe-keeper-objects" style={{ marginTop: "18px" }}>
         <div className="dashboard-section-heading" style={{ marginBottom: "10px" }}>
           <h3>Safe-Keeper Objects ({itemsInCustody.length + pendingRequests.length})</h3>
-          <div className="button-row">
-            <button type="button" className={`button ${objectFilter === "all" ? "button-primary" : "button-outline"}`} onClick={() => setObjectFilter("all")}>All</button>
-            <button type="button" className={`button ${objectFilter === "received" ? "button-primary" : "button-outline"}`} onClick={() => setObjectFilter("received")}>Received</button>
-            <button type="button" className={`button ${objectFilter === "awaiting" ? "button-primary" : "button-outline"}`} onClick={() => setObjectFilter("awaiting")}>Awaiting handover</button>
-            <button type="button" className={`button ${objectFilter === "returned" ? "button-primary" : "button-outline"}`} onClick={() => setObjectFilter("returned")}>Returned</button>
+          <div className="button-row" style={{ gap: "6px" }}>
+            <button type="button" style={{ minHeight: "36px", padding: "0 11px", fontSize: "12px" }} className={`button ${objectFilter === "all" ? "button-primary" : "button-outline"}`} onClick={() => setObjectFilter("all")}>All</button>
+            <button type="button" style={{ minHeight: "36px", padding: "0 11px", fontSize: "12px" }} className={`button ${objectFilter === "received" ? "button-primary" : "button-outline"}`} onClick={() => setObjectFilter("received")}>Received</button>
+            <button type="button" style={{ minHeight: "36px", padding: "0 11px", fontSize: "12px" }} className={`button ${objectFilter === "awaiting" ? "button-primary" : "button-outline"}`} onClick={() => setObjectFilter("awaiting")}>Awaiting</button>
+            <button type="button" style={{ minHeight: "36px", padding: "0 11px", fontSize: "12px" }} className={`button ${objectFilter === "returned" ? "button-primary" : "button-outline"}`} onClick={() => setObjectFilter("returned")}>Returned</button>
           </div>
         </div>
-        {loading ? null : (() => {
+        {loading ? (
+          <div className="dashboard-claim-card" aria-busy="true">
+            <div className="loading-line" style={{ width: "60%", height: "16px", margin: "0 0 8px" }} />
+            <div className="loading-line" style={{ width: "85%", height: "12px", margin: 0 }} />
+          </div>
+        ) : (() => {
           const receivedItems = itemsInCustody.filter((item) => item.custodyStatus === "WITH_STEWARD" && item.status !== "RECOVERED");
           const returnedItems = itemsInCustody.filter((item) => item.custodyStatus === "HANDED_OVER" || item.status === "RECOVERED");
           const shownCustodyItems =
@@ -566,62 +578,73 @@ export default function StewardDashboard({ autoOpenScanner = false }: { autoOpen
             return !message ? <p>No items in this Safe-Keeper Objects view.</p> : null;
           }
           return (
-            <div style={{ display: "grid", gap: "12px" }}>
+            <div style={{ display: "grid", gap: "10px" }}>
               {shownCustodyItems.map((item) => {
                 const isReturned = item.custodyStatus === "HANDED_OVER" || item.status === "RECOVERED";
                 const finderUsername = item.user?.username ?? null;
                 const friendNote = finderUsername ? friendStatus[finderUsername] : undefined;
                 return (
-                  <article className="dashboard-claim-card" key={item.id}>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", alignItems: "flex-start" }}>
-                      {item.images[0]?.url && (
+                  <article className="dashboard-claim-card" key={item.id} style={{ padding: "12px", borderRadius: "12px" }}>
+                    <div style={{ display: "flex", gap: "12px", alignItems: "flex-start" }}>
+                      {item.images[0]?.url ? (
                         <Image
                           src={item.images[0].url}
-                          width={96}
-                          height={80}
+                          width={68}
+                          height={68}
+                          loading="lazy"
+                          decoding="async"
                           alt={item.title}
                           unoptimized
-                          style={{ borderRadius: "10px", objectFit: "cover" }}
+                          style={{ width: "68px", height: "68px", flex: "0 0 68px", borderRadius: "10px", objectFit: "cover", background: "#eff7f0" }}
                         />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          style={{ display: "grid", placeItems: "center", width: "68px", height: "68px", flex: "0 0 68px", borderRadius: "10px", background: "#eff7f0", color: "var(--green)", fontSize: "22px" }}
+                        >
+                          ✳
+                        </span>
                       )}
-                      <div style={{ flex: "1 1 240px", display: "grid", gap: "4px" }}>
-                        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
-                          <strong>{item.title}</strong>
-                          <span className="status-chip">{isReturned ? "Returned to owner" : "Received from finder"}</span>
+                      <div style={{ flex: "1 1 0", minWidth: 0, display: "grid", gap: "3px" }}>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" }}>
+                          <strong style={{ fontSize: "15px" }}>{item.title}</strong>
+                          <span className="status-chip">{isReturned ? "Returned" : "Received"}</span>
                         </div>
-                        <span>{item.category.name} · {item.description}</span>
+                        <span style={{ fontSize: "13px" }}>{item.category.name} · {item.description}</span>
                         <small>
-                          Found: {new Date(item.foundAt).toLocaleDateString()} at {item.location}
-                          {item.custodyReceivedAt ? ` · Received: ${new Date(item.custodyReceivedAt).toLocaleString()}` : ""}
+                          Found {new Date(item.foundAt).toLocaleDateString()} at {item.location}
+                          {item.custodyReceivedAt ? ` · Received ${new Date(item.custodyReceivedAt).toLocaleString()}` : ""}
                         </small>
                         <small>
-                          Collection location: {item.custodyLocation || "Assigned Safe-Keeper location"} · Status: {item.status.toLowerCase()}
+                          Desk: {item.custodyLocation || "Assigned Safe-Keeper location"}
                           {item.user ? ` · Finder: ${item.user.name}${finderUsername ? ` (@${finderUsername})` : ""}` : ""}
                         </small>
-                        <div className="button-row" style={{ marginTop: "6px" }}>
-                          <Link className="button button-outline" href={`/items/found/${encodeURIComponent(item.id)}`}>View item details</Link>
-                          <Link className="button button-outline" href={`/dashboard/reports/found/${encodeURIComponent(item.id)}/communications`}>Message finder</Link>
-                          {!isReturned && (
-                            <button
-                              type="button"
-                              className="button button-outline"
-                              disabled={Boolean(busyId)}
-                              onClick={() => (editingItemId === item.id ? setEditingItemId(null) : startEditItem(item))}
-                            >
-                              {editingItemId === item.id ? "Cancel edit" : "Edit item details"}
-                            </button>
-                          )}
-                          {finderUsername && (
-                            <button
-                              type="button"
-                              className="button button-outline"
-                              disabled={friendNote === "sending"}
-                              onClick={() => void addFinderAsFriend(finderUsername)}
-                            >
-                              {friendNote && friendNote !== "sending" ? friendNote : friendNote === "sending" ? "Sending..." : "Add Friend"}
-                            </button>
-                          )}
-                        </div>
+                      </div>
+                    </div>
+                    <div className="safe-keeper-action-grid">
+                      <Link className="button button-outline" href={`/items/found/${encodeURIComponent(item.id)}`}>Item details</Link>
+                      <Link className="button button-outline" href={`/dashboard/reports/found/${encodeURIComponent(item.id)}/communications`}>Message finder</Link>
+                      {!isReturned && (
+                        <button
+                          type="button"
+                          className="button button-outline"
+                          disabled={Boolean(busyId)}
+                          onClick={() => (editingItemId === item.id ? setEditingItemId(null) : startEditItem(item))}
+                        >
+                          {editingItemId === item.id ? "Cancel edit" : "Edit item"}
+                        </button>
+                      )}
+                      {finderUsername && (
+                        <button
+                          type="button"
+                          className="button button-outline"
+                          disabled={friendNote === "sending"}
+                          onClick={() => void addFinderAsFriend(finderUsername)}
+                        >
+                          {friendNote && friendNote !== "sending" ? friendNote : friendNote === "sending" ? "Sending..." : "Add Friend"}
+                        </button>
+                      )}
+                    </div>
                         {editingItemId === item.id && (
                           <form
                             style={{ marginTop: "10px", display: "grid", gap: "8px", padding: "10px", borderRadius: "10px", background: "#f5faf6", border: "1px solid var(--line)" }}
@@ -652,8 +675,6 @@ export default function StewardDashboard({ autoOpenScanner = false }: { autoOpen
                             </div>
                           </form>
                         )}
-                      </div>
-                    </div>
                   </article>
                 );
               })}

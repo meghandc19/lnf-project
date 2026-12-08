@@ -1,20 +1,23 @@
 .reportPage {
-  width: min(1120px, calc(100% - 48px));
-  padding-top: clamp(28px, 4vw, 56px);
+  width: min(920px, calc(100% - 40px));
+  padding-top: clamp(16px, 3vw, 38px);
 }
 
 .reportPage :global(.report-card) {
-  max-width: 900px;
-  margin-top: 24px;
-  padding: clamp(18px, 3vw, 34px);
+  max-width: 860px;
+  margin-top: 14px;
+  padding: clamp(14px, 2.5vw, 26px);
+  border-radius: 14px;
 }
 
 .reportPage :global(.report-form) {
   min-width: 0;
+  gap: 12px;
 }
 
 .reportPage :global(.report-field-grid) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .reportPage :global(.auth-field input:focus-visible),
@@ -29,23 +32,32 @@
   min-width: 0;
 }
 
+.reportPage :global(.auth-submit) {
+  min-height: 48px;
+  border-radius: 12px;
+}
+
 @media (max-width: 680px) {
   .reportPage {
-    width: calc(100% - 28px);
-    padding-top: 22px;
+    width: calc(100% - 24px);
+    padding-top: 14px;
   }
 
   .reportPage :global(.report-card) {
-    margin-top: 14px;
-    padding: 14px;
-    border-radius: 17px;
+    margin-top: 10px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
   }
 
   .reportPage :global(.report-field-grid) {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 
   .reportPage :global(.image-preview-grid) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
   }
 }

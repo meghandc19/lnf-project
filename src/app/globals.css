@@ -11,7 +11,7 @@
   --white: #fff;
   --line: #e0e9e2;
   --warm: #f3f4ed;
-  --shadow: 0 16px 44px rgba(16, 52, 34, .075);
+  --shadow: 0 4px 16px rgba(16, 52, 34, .05);
   --font-body: "Segoe UI Variable", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-display: "Segoe UI Variable Display", Inter, ui-sans-serif, system-ui, sans-serif;
 }
@@ -490,9 +490,9 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .header-profile-name { max-width: 150px; overflow: hidden; font-size: 14px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .account-menu { position: relative; }
 @media (max-width: 840px) {
-  .site-header-home .header-profile { display: grid; width: 52px; height: 52px; min-height: 52px; flex: 0 0 52px; place-items: center; gap: 0; padding: 4px; border-radius: 50%; }
-  .site-header-home .header-profile > img, .site-header-home .header-profile > span:first-child { display: block; width: 42px; height: 42px; }
-  .site-header-home .header-profile-name { display: none; }
+  .site-header .header-profile { display: grid; width: 40px; height: 40px; min-height: 40px; flex: 0 0 40px; place-items: center; gap: 0; padding: 2px; border-radius: 50%; }
+  .site-header .header-profile > img, .site-header .header-profile > span:first-child { display: grid; width: 34px; height: 34px; }
+  .site-header .header-profile-name { display: none; }
 }
 .account-popover { position: absolute; z-index: 30; top: calc(100% + 11px); right: 0; width: min(360px, calc(100vw - 24px)); padding: 18px; border: 1px solid #dce9df; border-radius: 18px; background: #fff; box-shadow: 0 18px 55px rgb(15 43 28 / 18%); animation: account-pop-in .2s cubic-bezier(.2,.8,.2,1) both; }
 .account-popover-heading { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid #edf2ed; }
@@ -729,21 +729,34 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .conversation-empty h2 { margin: 0; font-size: 17px; }
 .conversation-empty p { margin: 5px 0 0; font-size: 12px; }
 
-@media (max-width: 700px) {
-  .header-actions { gap: 7px; }
-  .notification-toggle { width: 38px; height: 38px; }
-  .notification-popover { right: -46px; }
-  .dashboard-user-header { flex-wrap: wrap; gap: 9px; padding: 12px; }
-  .dashboard-user-avatar { width: 48px; height: 48px; }
-  .dashboard-user-copy { min-width: calc(100% - 100px); }
-  .dashboard-user-header > .status-chip { margin-left: 57px; }
+@media (max-width: 720px) {
+  .header-actions { gap: 6px; }
+  .notification-toggle { width: 40px; height: 40px; }
+  .notification-popover,
+  .account-popover {
+    position: fixed;
+    z-index: 90;
+    top: 62px;
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-width: none;
+    max-height: min(74dvh, 460px);
+    padding: 12px;
+    border-radius: 14px;
+    box-shadow: 0 14px 36px rgb(15 43 28 / 16%);
+  }
+  .dashboard-user-header { flex-wrap: wrap; gap: 8px; padding: 12px; border-radius: 14px; }
+  .dashboard-user-avatar { width: 44px; height: 44px; }
+  .dashboard-user-copy { min-width: calc(100% - 96px); }
+  .dashboard-user-header > .status-chip { margin-left: 0; }
   .dashboard-user-header > form { margin-left: auto; }
   .dashboard-activity-links { grid-template-columns: 1fr; }
   .dashboard-activity-links > a { grid-template-columns: minmax(0,1fr) auto; align-items: center; padding: 12px; }
   .dashboard-activity-links small { grid-column: 1 / -1; }
   .dashboard-helpful-links { grid-template-columns: 1fr; }
   .claim-hub-options { grid-template-columns: 1fr; }
-  .conversation-list-card { grid-template-columns: 48px minmax(0,1fr) auto; gap: 8px; padding: 10px; }
+  .conversation-list-card { grid-template-columns: 48px minmax(0,1fr) auto; gap: 8px; padding: 10px; border-radius: 12px; }
   .conversation-item-image { width: 48px; height: 48px; grid-row: span 2; }
   .conversation-person-image { width: 28px; height: 28px; grid-column: 3; grid-row: 1; }
   .conversation-list-copy { grid-column: 2 / 4; grid-row: 2; }
@@ -999,46 +1012,37 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .dashboard-empty { max-width: none; margin-top: 0; box-shadow: none; }
 @media (max-width: 900px) { .report-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 650px) {
-  .brand-logo { width: 44px; height: 44px; }
-  .report-card { margin-top: 20px; padding: 18px; border-radius: 16px; }
-  .report-form { gap: 15px; }
+  .report-card { margin-top: 12px; padding: 13px; border-radius: 14px; }
+  .report-form { gap: 11px; }
   .image-preview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .image-preview-card img { height: 110px; }
+  .image-preview-card img { height: 96px; }
   .report-form-lost .image-preview-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .report-form-lost .image-preview-card img { height: 70px; }
   .report-form-lost .image-preview-card .button { min-height: 32px; padding-inline: 3px; font-size: 10px; }
   .report-list { grid-template-columns: 1fr; }
-  .public-report-image { height: 210px; }
+  .public-report-image { height: 180px; }
   .item-search-form { display: grid; grid-template-columns: 1fr 1fr; }
   .item-search-form input { grid-column: 1 / -1; }
   .item-search-form .button { min-width: 0; padding-inline: 10px; }
   .dashboard-section-heading { align-items: flex-start; flex-direction: column; }
   .dashboard-section-heading .button-row { width: 100%; }
-  .dashboard-section-heading .button { flex: 1; padding-inline: 10px; font-size: 12px; }
-  .dashboard-report-card { align-items: flex-start; flex-wrap: wrap; gap: 10px; }
-  .dashboard-report-image { width: 70px; height: 70px; }
-  .report-review-status { margin-left: 80px; }
+  .dashboard-section-heading .button { flex: 1; padding-inline: 10px; font-size: 13px; min-height: 40px; }
+  .dashboard-report-card { align-items: flex-start; gap: 10px; }
+  .dashboard-report-image { width: 68px; height: 68px; }
 }
 
-/* Final responsive overrides: keep the account controls usable at every width. */
-.header-inner { min-height: 98px; }
-.brand-logo { width: 68px; height: 68px; }
-.brand { font-size: 27px; }
-.hero-section { min-height: calc(100svh - 98px); }
-.hero-action { min-height: 68px; font-size: 16px; }
+.header-inner { min-height: 70px; }
+.brand-logo { width: 44px; height: 44px; }
+.brand { font-size: 22px; }
 @media (max-width: 900px) {
-  .header-inner { min-height: 84px; }
-  .brand-logo { width: 56px; height: 56px; }
-  .brand { font-size: 22px; }
-  .hero-section { min-height: calc(100svh - 84px); }
+  .header-inner { min-height: 64px; }
+  .brand-logo { width: 40px; height: 40px; }
+  .brand { font-size: 20px; }
 }
 @media (max-width: 650px) {
-  .header-inner { min-height: 0; }
-  .brand-logo { width: 46px; height: 46px; }
+  .header-inner { min-height: 58px; }
+  .brand-logo { width: 36px; height: 36px; }
   .brand { font-size: 18px; }
-  .hero-section { min-height: max(690px, calc(100svh - 106px)); }
-  .hero-action { min-height: 62px; font-size: 11px; }
-  .profile-preview > img, .profile-preview > span { width: 76px; height: 76px; }
 }
 
 /* Larger primary actions and a continuously visible word-in-the-lens animation. */
@@ -1164,48 +1168,10 @@ body { background: var(--paper); color: var(--ink); font-family: var(--font-body
   .report-actions .button { flex: 1; min-width: 105px; padding-inline: 10px; }
 }
 
-/* Landing page phone composition, matched to the REVOK mobile reference. */
 @media (max-width: 650px) {
-  .site-header-home .header-inner { width: calc(100% - 28px); min-height: 68px; flex-wrap: nowrap; gap: 10px; }
-  .site-header-home .brand { gap: 7px; font-size: 21px; letter-spacing: .08em; }
-  .site-header-home .brand-logo { width: 48px; height: 48px; }
-  .site-header-home .header-profile { display: grid; width: 48px; height: 48px; min-height: 48px; flex: 0 0 48px; place-items: center; gap: 0; padding: 3px; border-radius: 50%; }
-  .site-header-home .header-profile > img, .site-header-home .header-profile > span:first-child { width: 40px; height: 40px; }
-  .site-header-home .header-profile-name { display: none; }
-
-  .site-header-home + main .hero-section { display: flex; min-height: 0; flex-direction: column; align-items: stretch; background: #f4f8f2; }
-  .site-header-home + main .hero-content { width: calc(100% - 36px); padding: 48px 0 0; animation: none; }
-  .site-header-home + main .hero-content .eyebrow { gap: 9px; margin-bottom: 19px; font-size: 11px; letter-spacing: .12em; }
-  .site-header-home + main .eyebrow-dot { width: 9px; height: 9px; flex: 0 0 auto; }
-  .site-header-home + main .hero-content h1 { max-width: 390px; font-size: clamp(40px, 10.4vw, 47px); line-height: .99; letter-spacing: -.06em; }
-  .site-header-home + main .hero-content h1 span { display: inline; }
-  .site-header-home + main .hero-description { max-width: 270px; margin: 18px 0 0; color: #586760; font-size: 16px; line-height: 1.55; }
-  .site-header-home + main .hero-actions { display: grid; width: 100%; max-width: none; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 97px; }
-  .site-header-home + main .hero-action { width: 100%; min-width: 0; min-height: 57px; gap: 14px; justify-content: center; padding: 12px 18px; border-radius: 20px; font-size: 17px; line-height: 1.2; }
-  .site-header-home + main .hero-action:last-child { grid-column: auto; }
-  .site-header-home + main .hero-action svg { width: 23px; height: 23px; }
-  .site-header-home + main .hero-word-line { display: flex; min-height: 0; align-items: center; flex-direction: row; justify-content: space-between; gap: 12px; margin-top: 28px; }
-  .site-header-home + main .hero-word-static { max-width: 53%; color: #50645a; font-size: 15px; font-weight: 750; line-height: 1.45; }
-  .site-header-home + main .hero-word-lens { min-width: 0; width: 45%; height: 45px; flex: 0 0 45%; border-color: #c2e1d1; border-radius: 999px; background: rgb(255 255 255 / 86%); box-shadow: 0 5px 18px rgb(20 89 53 / 5%); }
-  .site-header-home + main .hero-word-rotator { height: 30px; }
-  .site-header-home + main .hero-word-rotator span { font-size: 16px; }
-  .site-header-home + main .hero-caption { position: relative; right: auto; bottom: auto; display: flex; width: calc(100% - 44px); min-height: 84px; align-items: center; gap: 17px; margin: 34px auto 34px; padding: 15px 18px; border: 1px solid #dcebe1; border-radius: 23px; background: rgb(255 255 255 / 84%); font-family: var(--font-body); font-size: 15px; line-height: 1.55; box-shadow: 0 8px 24px rgb(19 54 42 / 5%); }
-  .site-header-home + main .caption-symbol { width: 42px; height: 42px; flex: 0 0 auto; border-radius: 50%; font-size: 25px; }
-
-}
-
-@media (max-width: 390px) {
-  .site-header-home .brand { gap: 5px; font-size: 18px; }
-  .site-header-home .brand-logo { width: 43px; height: 43px; }
-  .site-header-home .header-profile { width: 46px; height: 46px; min-height: 46px; flex-basis: 46px; }
-  .site-header-home .header-profile > img, .site-header-home .header-profile > span:first-child { width: 38px; height: 38px; }
-  .site-header-home + main .hero-content { width: calc(100% - 32px); padding-top: 39px; }
-  .site-header-home + main .hero-content .eyebrow { font-size: 9px; letter-spacing: .1em; }
-  .site-header-home + main .hero-content h1 { font-size: clamp(38px, 10.3vw, 41px); }
-  .site-header-home + main .hero-description { max-width: 245px; font-size: 15px; }
-  .site-header-home + main .hero-actions { margin-top: 77px; }
-  .site-header-home + main .hero-action { min-height: 54px; font-size: 16px; }
-  .site-header-home + main .hero-word-static { font-size: 14px; }
+  .site-header .header-inner { width: calc(100% - 24px); min-height: 58px; flex-wrap: nowrap; gap: 8px; }
+  .site-header .brand { gap: 6px; font-size: 18px; letter-spacing: .08em; }
+  .site-header .brand-logo { width: 36px; height: 36px; }
 }
 
 /* Compact mobile page starts and typography across account, info, report, and admin pages. */
@@ -1216,88 +1182,91 @@ body { background: var(--paper); color: var(--ink); font-family: var(--font-body
 .username-available { color: var(--green-deep); }
 
 @media (max-width: 650px) {
-  body { font-size: 15px; line-height: 1.52; }
-  .subpage-main { min-height: 0; padding-block: 20px 40px; }
-  .subpage-main > .eyebrow, .profile-main > .eyebrow { margin-bottom: 6px; font-size: 10px; letter-spacing: .12em; }
-  .page-title { max-width: 100%; font-size: clamp(30px, 8.4vw, 36px); line-height: 1.06; letter-spacing: -.045em; }
-  .page-intro { margin: 8px 0 18px; font-size: 14px; line-height: 1.52; }
-  .process-list { gap: 10px; margin-block: 20px 18px; }
-  .process-card { grid-template-columns: 32px minmax(0, 1fr); gap: 10px; padding: 15px; border-radius: 15px; }
+  body { font-size: 15px; line-height: 1.5; }
+  .subpage-main { min-height: 0; padding-block: 16px 32px; }
+  .subpage-main > .eyebrow, .profile-main > .eyebrow { margin-bottom: 4px; font-size: 10px; letter-spacing: .12em; }
+  .page-title { max-width: 100%; font-size: clamp(24px, 7vw, 32px); line-height: 1.08; letter-spacing: -.04em; }
+  .page-intro { margin: 6px 0 14px; font-size: 14px; line-height: 1.48; }
+  .process-list { gap: 10px; margin-block: 16px 14px; }
+  .process-card { grid-template-columns: 32px minmax(0, 1fr); gap: 10px; padding: 13px; border-radius: 13px; }
   .process-number { font-size: 15px; }
-  .process-card h2, .principles-grid h2 { font-size: 18px; line-height: 1.2; }
-  .process-card p, .principles-grid p { margin-top: 5px; font-size: 13px; line-height: 1.5; }
-  .notice-card { margin-block: 16px; padding: 14px; }
-  .notice-card p { font-size: 13px; line-height: 1.5; }
-  .principles-grid { gap: 9px; margin-block: 18px; }
-  .principles-grid article { padding: 15px; }
-  .principle-number { margin-bottom: 9px; font-size: 14px; }
+  .process-card h2, .principles-grid h2 { font-size: 17px; line-height: 1.2; }
+  .process-card p, .principles-grid p { margin-top: 4px; font-size: 13px; line-height: 1.45; }
+  .notice-card { margin-block: 12px; padding: 12px; border-radius: 12px; }
+  .notice-card p { font-size: 13px; line-height: 1.45; }
+  .principles-grid { gap: 9px; margin-block: 14px; }
+  .principles-grid article { padding: 13px; border-radius: 12px; }
+  .principle-number { margin-bottom: 8px; font-size: 14px; }
 
-  .report-page-main { padding-block: 19px 36px; }
-  .report-page-main .page-title { font-size: clamp(30px, 8.2vw, 36px); }
-  .report-page-main .page-intro { margin: 8px 0 15px; font-size: 14px; }
-  .report-state { gap: 8px; margin-top: 14px; padding: 16px; }
-  .report-state .empty-symbol { width: 40px; height: 40px; margin: 0; font-size: 26px; }
-  .report-state h2 { font-size: clamp(23px, 6.2vw, 28px); }
-  .report-state > p:not(.eyebrow) { margin: 0 0 5px; font-size: 13px; }
-  .report-card { margin-top: 14px; padding: 14px; }
-  .report-form { gap: 12px; }
-  .report-page-main-lost .page-title { margin-bottom: 3px; font-size: clamp(30px, 8vw, 36px); }
-  .report-page-main-lost .page-intro { margin: 0 0 12px; font-size: 14px; line-height: 1.5; }
-  .report-card-lost { margin-top: 12px; padding: 15px; border-radius: 19px; }
-  .report-form-lost { gap: 14px; }
-  .report-form-lost .auth-field { gap: 6px; font-size: 13px; }
-  .report-form-lost .report-field-grid { grid-template-columns: 1fr; gap: 12px; }
-  .report-form-lost .auth-field input, .report-form-lost .auth-field textarea { min-height: 48px; padding: 11px 12px; font-size: 16px; }
-  .report-form-lost .auth-field textarea { min-height: 104px; }
+  .report-page-main { padding-block: 14px 28px; }
+  .report-page-main .page-title { font-size: clamp(24px, 7vw, 30px); }
+  .report-page-main .page-intro { margin: 6px 0 12px; font-size: 13.5px; }
+  .report-state { gap: 8px; margin-top: 12px; padding: 14px; border-radius: 14px; }
+  .report-state .empty-symbol { width: 38px; height: 38px; margin: 0; font-size: 22px; }
+  .report-state h2 { font-size: clamp(20px, 5.8vw, 25px); }
+  .report-state > p:not(.eyebrow) { margin: 0 0 4px; font-size: 13px; }
+  .report-card { margin-top: 10px; padding: 12px; border-radius: 14px; }
+  .report-form { gap: 10px; }
+  .report-page-main-lost .page-title { margin-bottom: 3px; font-size: clamp(24px, 7vw, 30px); }
+  .report-page-main-lost .page-intro { margin: 0 0 10px; font-size: 13.5px; line-height: 1.45; }
+  .report-card-lost { margin-top: 10px; padding: 12px; border-radius: 14px; }
+  .report-form-lost { gap: 11px; }
+  .report-form-lost .auth-field { gap: 5px; font-size: 13px; }
+  .report-form-lost .report-field-grid { grid-template-columns: 1fr; gap: 10px; }
+  .report-form-lost .auth-field input, .report-form-lost .auth-field textarea, .report-form-lost .auth-field select { min-height: 44px; padding: 9px 12px; border-radius: 11px; font-size: 16px; }
+  .report-form-lost .auth-field textarea { min-height: 76px; }
   .report-field-help, .report-photo-count, .report-safety-note { font-size: 11px; }
 
-  .profile-main { padding-block: 20px 36px; }
-  .profile-main .page-title { font-size: clamp(31px, 8.6vw, 37px); }
-  .profile-main .page-intro { margin: 8px 0 15px; font-size: 14px; }
-  .profile-card, .profile-side-card { gap: 12px; padding: 14px; }
-  .profile-preview > img, .profile-preview > span { width: 54px; height: 54px; }
+  .profile-main { padding-block: 16px 28px; }
+  .profile-main .page-title { font-size: clamp(24px, 7vw, 32px); }
+  .profile-main .page-intro { margin: 6px 0 12px; font-size: 13.5px; }
+  .profile-card, .profile-side-card { gap: 10px; padding: 13px; border-radius: 14px; }
+  .profile-preview > img, .profile-preview > span { width: 50px; height: 50px; }
 
-  .dashboard-main, .admin-main { min-height: 0; padding-block: 19px 38px; }
-  .dashboard-welcome, .admin-heading { margin-bottom: 15px; }
-  .dashboard-welcome .eyebrow, .admin-heading .eyebrow { margin-bottom: 5px; font-size: 10px; letter-spacing: .12em; }
-  .dashboard-welcome h1, .admin-heading h1 { font-size: clamp(29px, 7.9vw, 34px); line-height: 1.08; letter-spacing: -.045em; }
-  .dashboard-welcome p, .admin-heading p { margin-top: 5px; font-size: 13px; }
-  .dashboard-heading-actions { gap: 8px; margin-top: 10px; }
-  .dashboard-heading-actions .button, .dashboard-heading-actions .logout-button { min-height: 42px; font-size: 13px; }
-  .account-summary { min-width: 0; gap: 10px; margin-top: 12px; padding: 11px; }
+  .dashboard-main, .admin-main { min-height: 0; padding-block: 14px 28px; }
+  .dashboard-welcome, .admin-heading { margin-bottom: 12px; }
+  .dashboard-welcome .eyebrow, .admin-heading .eyebrow { margin-bottom: 4px; font-size: 10px; letter-spacing: .12em; }
+  .dashboard-welcome h1, .admin-heading h1 { font-size: clamp(22px, 6.6vw, 28px); line-height: 1.1; letter-spacing: -.035em; }
+  .dashboard-welcome p, .admin-heading p { margin-top: 4px; font-size: 13px; }
+  .dashboard-heading-actions { gap: 8px; margin-top: 8px; }
+  .dashboard-heading-actions .button, .dashboard-heading-actions .logout-button { min-height: 40px; font-size: 13px; }
+  .account-summary { min-width: 0; gap: 8px; margin-top: 10px; padding: 10px; }
   .account-summary > div { min-width: 0; flex: 1; }
   .account-summary strong { overflow-wrap: anywhere; font-size: 14px; }
-  .account-summary .status-chip { padding: 5px 7px; font-size: 9px; }
-  .dashboard-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-block: 11px 15px; }
-  .dashboard-stats article, .dashboard-stats article:last-child { min-width: 0; grid-column: auto; gap: 1px; padding: 11px 9px; border-radius: 14px; }
-  .dashboard-stats article > span { font-size: 10px; line-height: 1.25; }
-  .dashboard-stats article > strong { font-size: 26px; }
-  .dashboard-stats article > small { font-size: 10px; }
-  .dashboard-history-note { margin-bottom: 13px; padding: 13px; }
+  .account-summary .status-chip { padding: 4px 7px; font-size: 9px; }
+  .dashboard-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-block: 10px 14px; }
+  .dashboard-stats article, .dashboard-stats > a { min-width: 0; grid-column: auto; gap: 2px; padding: 10px 8px; border-radius: 12px; }
+  .dashboard-stats article > span, .dashboard-stats > a > span { font-size: 11px; line-height: 1.25; }
+  .dashboard-stats article > strong, .dashboard-stats > a > strong { font-size: 24px; }
+  .dashboard-stats article > small, .dashboard-stats > a > small { font-size: 10px; }
+  .dashboard-history-note { margin-bottom: 10px; padding: 11px; }
   .dashboard-history-note p { font-size: 11px; }
-  .dashboard-section-heading { gap: 9px; }
-  .dashboard-report-group > h3 { margin-block: 16px 8px; font-size: 17px; }
+  .dashboard-section-heading { gap: 8px; }
+  .dashboard-report-group > h3 { margin-block: 14px 8px; font-size: 16px; }
   .dashboard-grid { gap: 10px; }
+  .dashboard-sent-hints { gap: 10px; margin-top: 18px; }
+  .dashboard-sent-hint { gap: 10px; padding: 12px; border-radius: 13px; }
+  .dashboard-sent-hint-heading h3 { font-size: 16px; }
 
   .auth-page { min-height: 100svh; }
-  .auth-aside { min-height: 0; padding: 11px 17px; }
+  .auth-aside { min-height: 0; padding: 10px 14px; }
   .auth-aside .brand { gap: 6px; font-size: 17px; }
-  .auth-aside .brand-logo { width: 42px; height: 42px; }
+  .auth-aside .brand-logo { width: 38px; height: 38px; }
   .auth-aside-copy, .auth-aside-note { display: none; }
-  .auth-main { padding: 14px 12px 28px; }
-  .auth-card { padding: 18px; border-radius: 16px; }
-  .auth-card > .eyebrow { margin-bottom: 6px; font-size: 10px; }
-  .auth-card h2 { font-size: 26px; line-height: 1.1; }
-  .auth-card-intro { margin: 5px 0 15px; font-size: 13px; }
-  .auth-form { gap: 12px; }
-  .auth-step { margin-bottom: 12px; font-size: 11px; }
+  .auth-main { padding: 14px 12px 24px; }
+  .auth-card { padding: 16px; border-radius: 14px; }
+  .auth-card > .eyebrow { margin-bottom: 4px; font-size: 10px; }
+  .auth-card h2 { font-size: 24px; line-height: 1.1; }
+  .auth-card-intro { margin: 4px 0 14px; font-size: 13px; }
+  .auth-form { gap: 11px; }
+  .auth-step { margin-bottom: 10px; font-size: 11px; }
   .auth-field { gap: 5px; font-size: 12px; }
-  .auth-field input { min-height: 46px; font-size: 16px; }
-  .auth-submit { min-height: 48px; }
-  .auth-switch { margin-top: 15px; }
-  .empty-state { margin-top: 14px; padding: 17px; border-radius: 17px; }
-  .empty-state h2 { font-size: 25px; }
-  .empty-state > p:not(.eyebrow) { margin: 8px 0 14px; font-size: 13px; }
+  .auth-field input { min-height: 44px; font-size: 16px; }
+  .auth-submit { min-height: 46px; }
+  .auth-switch { margin-top: 14px; }
+  .empty-state { margin-top: 12px; padding: 14px; border-radius: 13px; }
+  .empty-state h2 { font-size: 20px; }
+  .empty-state > p:not(.eyebrow) { margin: 6px 0 12px; font-size: 13px; }
 }
 
 @media (max-width: 390px) {
@@ -1308,16 +1277,15 @@ body { background: var(--paper); color: var(--ink); font-family: var(--font-body
   .dashboard-stats article > span, .dashboard-stats article > small { font-size: 9px; }
 }
 
-/* Homepage: code-drawn hero art and compact mobile actions. */
+/* Homepage: clean subtle mint-paper hero, mobile-first actions. */
 .home-hero-section {
   position: relative;
   display: flex;
-  min-height: min(790px, calc(100svh - 78px));
+  min-height: min(640px, calc(100svh - 68px));
   align-items: center;
   overflow: hidden;
   isolation: isolate;
-  background: radial-gradient(ellipse at 77% 42%, rgba(214, 241, 222, .42), transparent 35%),
-    radial-gradient(ellipse at 13% 38%, rgba(226, 243, 232, .7), transparent 40%), #fbfcf9;
+  background: #fbfcf9;
 }
 .home-hero-grid {
   display: grid;
@@ -1376,18 +1344,19 @@ body { background: var(--paper); color: var(--ink); font-family: var(--font-body
 }
 /* Report found flow */
 .found-page-heading { max-width: 790px; }
-.found-page-heading .eyebrow { margin: 19px 0 7px; }
-.found-page-heading .page-title { font-family: var(--font-body); font-size: clamp(34px, 4vw, 48px); font-weight: 750; letter-spacing: -.045em; }
-.found-page-heading .page-intro { margin: 8px 0 0; color: var(--muted); font-size: 17px; }
-.found-back-link { display: inline-flex; align-items: center; min-height: 40px; color: var(--green-deep); font-size: 14px; font-weight: 700; }
+.found-page-heading .eyebrow { margin: 10px 0 4px; }
+.found-page-heading .page-title { font-family: var(--font-body); font-size: clamp(24px, 4vw, 38px); font-weight: 750; letter-spacing: -.04em; }
+.found-page-heading .page-intro { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
+.found-back-link { display: inline-flex; align-items: center; min-height: 36px; color: var(--green-deep); font-size: 13px; font-weight: 700; }
 .found-back-link:hover { color: var(--green); }
-.report-form-found { gap: 16px; }
-.report-form-found .auth-field { gap: 7px; font-size: 14px; }
-.report-form-found .auth-field input, .report-form-found .auth-field textarea, .report-form-found .auth-field select { min-height: 50px; padding: 12px 14px; border: 1px solid #d9e5dc; border-radius: 13px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
-.report-form-found .auth-field textarea { min-height: 98px; resize: vertical; line-height: 1.5; }
-.found-form-section { display: grid; gap: 14px; padding: 18px; border: 1px solid #e4eae4; border-radius: 17px; background: #fff; }
-.found-section-heading { display: flex; align-items: center; gap: 11px; }
-.found-section-number { display: grid; flex: 0 0 30px; width: 30px; height: 30px; place-items: center; border-radius: 50%; background: #edf6ef; color: var(--green); font-size: 12px; font-weight: 800; }
+.report-form-found { gap: 12px; }
+.report-form-found .auth-field { gap: 5px; font-size: 13px; }
+.report-form-found .auth-field input, .report-form-found .auth-field textarea, .report-form-found .auth-field select { min-height: 44px; padding: 9px 12px; border: 1px solid #d9e5dc; border-radius: 11px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
+.report-form-found .auth-field textarea { min-height: 76px; resize: vertical; line-height: 1.45; }
+.found-form-section { display: grid; gap: 10px; padding: 13px; border: 1px solid #e4eae4; border-radius: 13px; background: #fff; }
+.found-section-heading { display: flex; align-items: center; gap: 9px; }
+.found-section-heading h2 { margin: 0; font-size: 16px; font-weight: 700; }
+.found-section-number { display: grid; flex: 0 0 26px; width: 26px; height: 26px; place-items: center; border-radius: 50%; background: #edf6ef; color: var(--green); font-size: 11px; font-weight: 800; }
 .found-section-heading h2 { margin: 0; color: var(--ink); font-size: 18px; letter-spacing: -.02em; }
 .found-camera { display: grid; gap: 11px; }
 .found-camera-open, .found-location-button { width: 100%; min-height: 52px; border-color: #cbded0; border-radius: 13px; color: var(--green-deep); font-size: 15px; }

@@ -7,6 +7,10 @@ const localNetworkHosts = Object.values(networkInterfaces()).flatMap((entries) =
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["localhost", ...localNetworkHosts],
+  images: {
+    formats: ["image/avif", "image/webp"],
+    remotePatterns: [{ protocol: "https", hostname: "lh3.googleusercontent.com" }],
+  },
   async headers() {
     return [{
       source: "/:path*",

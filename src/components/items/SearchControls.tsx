@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ITEM_CATEGORIES } from "@/lib/items/categories";
-import RouteLoading from "@/components/site/RouteLoading";
 import styles from "@/app/items/ItemsPage.module.css";
 
 type Values = { q: string; type: "FOUND" | "LOST"; category: string; sort: "newest" | "oldest" | "relevance"; location: string; from: string; to: string };
@@ -124,6 +123,10 @@ export default function SearchControls({ values, count }: { values: Values; coun
       <p className="search-result-count" aria-live="polite">{count} {count === 1 ? "item" : "items"}</p>
       <button className="search-reset" type="button" onClick={() => { setQuery(""); navigate({ q: "", type: "FOUND", category: "", sort: "newest", location: "", from: "", to: "" }); }}>Reset</button>
     </div>
-    {showFilterLoading && <RouteLoading label="item results" as="div" className={styles.searchFilterLoading} />}
+    {(showFilterLoading || isPending) && (
+      <p className={styles.searchInlineLoading} role="status" aria-live="polite">
+        <span className={styles.searchInlineSpinner} aria-hidden="true" /> Updating results…
+      </p>
+    )}
   </div>;
 }

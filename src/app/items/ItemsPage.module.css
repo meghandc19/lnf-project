@@ -1,27 +1,38 @@
 .itemsPage {
   min-width: 0;
-  padding-top: clamp(30px, 5vw, 64px);
+  padding-top: clamp(20px, 4vw, 48px);
 }
 
-.searchFilterLoading {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  min-height: 100svh;
-  background: var(--paper);
+.searchInlineLoading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 5px 10px;
+  border: 1px solid #d5e6da;
+  border-radius: 999px;
+  background: #f0f8f2;
+  color: var(--green-deep);
+  font-size: 12px;
+  font-weight: 700;
 }
 
-.searchFilterLoading :global(.route-loading-content) {
-  min-height: 100%;
+.searchInlineSpinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #cbe3d2;
+  border-top-color: var(--green);
+  border-radius: 50%;
+  animation: route-loading-spin .7s linear infinite;
 }
 
 .itemsPage :global(.search-controls) {
-  margin-bottom: clamp(18px, 3vw, 30px);
+  margin-bottom: clamp(14px, 2.5vw, 24px);
 }
 
 .itemsPage :global(.search-primary-row) {
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
+  gap: 10px;
 }
 
 .itemsPage :global(.search-query-field:focus-within) {
@@ -30,21 +41,20 @@
 }
 
 .itemsPage :global(.search-items-grid) {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
-  gap: clamp(12px, 1.8vw, 20px);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: clamp(10px, 1.5vw, 18px);
 }
 
 .itemsPage :global(.search-item-card) {
   min-width: 0;
-  border-radius: 16px;
-  transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+  border-radius: 12px;
+  transition: border-color .15s ease, box-shadow .15s ease;
 }
 
 .itemsPage :global(.search-item-card:hover),
 .itemsPage :global(.search-item-card:focus-visible) {
-  transform: translateY(-2px);
-  border-color: #a4c8af;
-  box-shadow: 0 12px 26px rgb(16 52 34 / 9%);
+  border-color: #9ec5aa;
+  box-shadow: 0 6px 18px rgb(16 52 34 / 7%);
 }
 
 .itemsPage :global(.search-item-image-wrap) {
@@ -52,22 +62,27 @@
 }
 
 .itemsPage :global(.search-item-card-copy) {
-  gap: 4px;
-  padding: 12px 13px 14px;
+  gap: 3px;
+  padding: 10px 11px 11px;
 }
 
 .itemsPage :global(.search-item-card-copy strong) {
   font-size: 14px;
-  line-height: 1.35;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 @media (max-width: 650px) {
   .itemsPage {
-    padding-top: 26px;
+    padding-top: 14px;
   }
 
   .itemsPage :global(.search-primary-row) {
     grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
   }
 
   .itemsPage :global(.search-type-switch) {
@@ -77,10 +92,14 @@
 
   .itemsPage :global(.search-items-grid) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    gap: 8px;
   }
 
   .itemsPage :global(.search-item-card-copy) {
-    padding: 9px;
+    padding: 8px 9px 10px;
+  }
+
+  .itemsPage :global(.search-item-card-copy strong) {
+    font-size: 13px;
   }
 }

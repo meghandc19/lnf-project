@@ -24,21 +24,25 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
       ],
     };
     const [lost, found] = await Promise.all([
-      prisma.lostItem.findFirst({ where: reportFilter, select: { images: { where: { storageKey }, select: { mimeType: true } } } }),
-      prisma.foundItem.findFirst({ where: reportFilter, select: { images: { where: { storageKey }, select: { mimeType: true } } } }),
+      prisma.lostItem.findFirst({ where: reportFilter, select: { status: true, moderation: true, images: { where: { storageKey }, select: { mimeType: true } } } }),
+      prisma.foundItem.findFirst({ where: reportFilter, select: { status: true, moderation: true, images: { where: { storageKey }, select: { mimeType: true } } } }),
     ]);
-    const mimeType = lost?.images[0]?.mimeType ?? found?.images[0]?.mimeType;
+    const matchedReport = lost?.images[0] ? lost : found?.images[0] ? found : null;
+    const mimeType = matchedReport?.images[0]?.mimeType;
     if (!mimeType || !isSupportedImageMimeType(mimeType)) {
       return new Response("Not found", { status: 404 });
     }
 
+    const isPublicApproved = matchedReport?.status === "ACTIVE" && matchedReport?.moderation === "APPROVED";
     const image = await readStoredImage(storageKey);
     return new Response(new Uint8Array(image), {
       headers: {
         "Content-Type": mimeType,
         "Content-Length": String(image.byteLength),
         "X-Content-Type-Options": "nosniff",
-        "Cache-Control": "private, no-store",
+        "Cache-Control": isPublicApproved
+          ? "public, max-age=86400, stale-while-revalidate=604800"
+          : "private, max-age=3600",
       },
     });
   } catch {

@@ -36,8 +36,8 @@ export default function ConversationList({ initialItems, emptyText }: { initialI
     {items.map((item) => {
       const unread = Boolean(item.lastMessage && item.lastMessage.senderId !== item.viewerId && (!item.lastReadAt || new Date(item.lastMessage.createdAt) > new Date(item.lastReadAt)));
       return <article className="conversation-list-card" key={item.id}>
-        {item.item.image ? <Image className="conversation-item-image" src={item.item.image} width={68} height={68} alt="" unoptimized /> : <span className="conversation-item-image conversation-item-placeholder" aria-hidden="true">✳</span>}
-        {item.other.image ? <Image className="conversation-person-image" src={item.other.image} width={36} height={36} alt="" unoptimized referrerPolicy="no-referrer" /> : <span className="conversation-person-image conversation-person-placeholder" aria-hidden="true">{item.other.name.slice(0, 1).toUpperCase()}</span>}
+        {item.item.image ? <Image className="conversation-item-image" src={item.item.image} width={68} height={68} loading="lazy" decoding="async" alt="" unoptimized /> : <span className="conversation-item-image conversation-item-placeholder" aria-hidden="true">✳</span>}
+        {item.other.image ? <Image className="conversation-person-image" src={item.other.image} width={36} height={36} loading="lazy" decoding="async" alt="" unoptimized referrerPolicy="no-referrer" /> : <span className="conversation-person-image conversation-person-placeholder" aria-hidden="true">{item.other.name.slice(0, 1).toUpperCase()}</span>}
         <div className="conversation-list-copy">
           <h2>{item.item.title}</h2><span>With {item.other.name}{item.other.username ? ` · @${item.other.username}` : ""}</span>
           <ClaimStatusBadge status={item.status} custodyStatus={item.item.custodyStatus} />

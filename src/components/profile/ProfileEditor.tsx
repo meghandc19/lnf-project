@@ -6,6 +6,7 @@ import Image from "next/image";
 import { authClient } from "@/lib/auth-client";
 import { useMsg91OtpWidget } from "@/lib/auth/use-msg91-widget";
 import { PasswordInput } from "@/components/auth/PasswordInput";
+import LogoutButton from "@/components/auth/LogoutButton";
 import { indianPhoneSchema, normalizeIndianPhone } from "@/lib/validation/common";
 import InventoryManager, { type InventoryEntry } from "@/components/profile/InventoryManager";
 import FriendManager from "@/components/profile/FriendManager";
@@ -399,7 +400,7 @@ export default function ProfileEditor({ user, inventory, canEdit, hasGoogleAuth 
         {canEdit && <button className="auth-submit" type="submit" disabled={saving}>{saving ? "Saving…" : "Save profile"}</button>}
       </form>
       <section className="profile-card phone-settings" aria-labelledby="phone-settings-heading">
-        <div className="phone-settings-heading"><div><p className="eyebrow">Account security</p><h2 id="phone-settings-heading">Phone number</h2></div><span className={phoneVerified ? "verified-chip" : "status-chip"}>{phoneVerified ? "Verified" : "Not verified"}</span></div>
+        <div className="phone-settings-heading"><h2 id="phone-settings-heading">Phone number</h2><span className={phoneVerified ? "verified-chip" : "status-chip"}>{phoneVerified ? "Verified" : "Not verified"}</span></div>
         <p className="profile-phone-current">{phoneNumber || "No phone number added"}</p>
         {canEdit && !changingPhone && <button className="button button-outline" type="button" onClick={() => { setChangingPhone(true); setPhoneStep("phone"); setPhoneMessage(""); }}>{phoneNumber ? "Change phone number" : "Add phone number"}</button>}
         {canEdit && changingPhone && (phoneStep === "phone" ? <form className="phone-change-form" onSubmit={sendPhoneCode}>
@@ -415,7 +416,7 @@ export default function ProfileEditor({ user, inventory, canEdit, hasGoogleAuth 
         {phoneMessage && <p className="auth-message" role="status">{phoneMessage}</p>}
       </section>
       {canEdit && <form className="profile-card phone-settings" onSubmit={savePassword}>
-        <div className="phone-settings-heading"><div><p className="eyebrow">Account security</p><h2>{hasPassword ? "Change password" : "Add a password"}</h2></div></div>
+        <div className="phone-settings-heading"><h2>{hasPassword ? "Change password" : "Add a password"}</h2></div>
         {!phoneVerified && !hasPassword ? <p className="auth-help">Verify a phone number before adding a password to this Google account.</p> : <>
           {hasPassword && <label className="auth-field">Current password<PasswordInput autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required /></label>}
           <label className="auth-field">{hasPassword ? "New password" : "Password"}<PasswordInput autoComplete="new-password" minLength={8} maxLength={128} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required /></label>
@@ -426,6 +427,10 @@ export default function ProfileEditor({ user, inventory, canEdit, hasGoogleAuth 
       </form>}
       <InventoryManager initialItems={inventory} canEdit={canEdit} />
       <FriendManager canEdit={canEdit} />
+      <section className="profile-card" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
+        <div><strong>Sign out</strong><p style={{ margin: "2px 0 0", fontSize: "12px", color: "var(--muted)" }}>Log out of REVOK on this device.</p></div>
+        <LogoutButton />
+      </section>
       </div>
     </div>
   );

@@ -43,9 +43,7 @@ export default function HomeHeroSection({
           )}
         </div>
         {!signedIn && <div className="home-hero-auth-boxes"><Link href="/login" className="home-hero-auth-box">Log in</Link><Link href="/register" className="home-hero-auth-box">Create Account</Link></div>}
-        <p className="home-hero-note">Every lost thing deserves a way back.</p>
       </div>
     </div>
-    <svg className="home-hero-wave" viewBox="0 0 1600 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 42C180 82 290 82 465 45S760 7 928 46s278 56 422 9 190-52 250-45v90H0Z" fill="currentColor"/><path d="M0 63c200-38 314 52 500 24s272-88 460-49 260 52 403 12 188-34 237-23v73H0Z" fill="currentColor" opacity=".55"/></svg>
   </section>;
 }

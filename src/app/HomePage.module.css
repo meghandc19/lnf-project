@@ -3,35 +3,38 @@
 }
 
 .homePage :global(.home-hero-section) {
-  min-height: min(760px, calc(100svh - 78px));
+  min-height: min(640px, calc(100svh - 68px));
 }
 
 .homePage :global(.home-hero-grid) {
-  width: min(100% - 64px, 1180px);
+  width: min(100% - 48px, 1140px);
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
+  padding-block: 44px 56px;
 }
 
 .homePage :global(.home-hero-copy) {
   width: 100%;
-  max-width: 1060px;
+  max-width: 980px;
 }
 
 .homePage :global(.home-hero-copy h1) {
   max-width: none;
-  font-size: clamp(54px, 6vw, 88px);
-  line-height: 1.02;
+  font-size: clamp(44px, 5.4vw, 76px);
+  line-height: 1.04;
   overflow-wrap: anywhere;
 }
 
 .homePage :global(.home-hero-description) {
-  max-width: 700px;
-  font-size: clamp(18px, 1.45vw, 22px);
+  max-width: 600px;
+  margin: 14px 0 24px;
+  font-size: clamp(16px, 1.35vw, 19px);
 }
 
 .homePage :global(.home-hero-action) {
-  min-height: 82px;
-  font-size: 18px;
+  min-height: 60px;
+  border-radius: 14px;
+  font-size: 16px;
   white-space: normal;
   text-align: center;
 }
@@ -43,52 +46,57 @@
 
 @media (max-width: 950px) {
   .homePage :global(.home-hero-grid) {
-    width: min(100% - 40px, 780px);
-    grid-template-columns: minmax(0, 1fr);
+    width: min(100% - 36px, 780px);
+    padding-block: 32px 44px;
   }
 
   .homePage :global(.home-hero-copy h1) {
-    font-size: clamp(46px, 6.8vw, 66px);
+    font-size: clamp(38px, 6.2vw, 56px);
   }
 
   .homePage :global(.home-hero-action) {
-    min-height: 70px;
-    font-size: 16px;
+    min-height: 54px;
+    font-size: 15px;
   }
 }
 
 @media (max-width: 650px) {
+  .homePage :global(.home-hero-section) {
+    min-height: 0;
+  }
+
   .homePage :global(.home-hero-grid) {
-    width: calc(100% - 32px);
-    padding-block: 36px 56px;
+    width: calc(100% - 28px);
+    padding-block: 22px 32px;
   }
 
   .homePage :global(.home-hero-copy h1) {
-    font-size: clamp(38px, 10.6vw, 56px);
-    line-height: 1.03;
+    font-size: clamp(30px, 8.6vw, 40px);
+    line-height: 1.05;
   }
 
   .homePage :global(.home-hero-description) {
-    font-size: 17px;
-    line-height: 1.55;
+    margin: 10px 0 18px;
+    font-size: 15px;
+    line-height: 1.48;
   }
 
   .homePage :global(.home-hero-actions) {
     grid-template-columns: minmax(0, 1fr);
-    gap: 11px;
+    gap: 9px;
   }
 
   .homePage :global(.home-hero-action) {
-    min-height: 64px;
-    font-size: 17px;
-    padding-inline: 18px;
-    border-radius: 16px;
+    min-height: 50px;
+    font-size: 15px;
+    padding: 10px 14px;
+    border-radius: 12px;
   }
 
   .homePage :global(.home-hero-action svg) {
-    flex-basis: 24px;
-    width: 24px;
-    height: 24px;
+    flex-basis: 20px;
+    width: 20px;
+    height: 20px;
   }
 
   .homePage :global(.home-hero-action:nth-child(3)) {
@@ -96,8 +104,9 @@
   }
 
   .homePage :global(.home-hero-auth-box) {
+    flex: 1 1 0;
     min-height: 42px;
-    padding: 7px 16px;
+    padding: 7px 14px;
     font-size: 14px;
   }
 }

@@ -18,7 +18,7 @@ export default async function SiteHeader({ home = false }: { home?: boolean }) {
     <header className={`site-header${home ? " site-header-home" : ""}`}>
       <div className={`header-inner ${styles.headerInner}`}>
         <Link href="/" className="brand" aria-label="REVOK home">
-          <Image src="/img/revok-logo.png" width={68} height={68} alt="" priority className="brand-logo" />
+          <Image src="/img/revok-logo.png" width={44} height={44} alt="" priority className="brand-logo" />
           <span>REVOK</span>
         </Link>
         <div className={`header-controls ${styles.headerControls}`}>
