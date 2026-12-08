@@ -32,7 +32,7 @@ export default function HomeHeroSection({
           {isCustodian && (
             <Link href="/handover" className="button button-primary button-large home-hero-action">
               <ActionIcon name="handover" />
-              <span>Accept Handover{pendingHandoverCount > 0 ? ` (${pendingHandoverCount})` : ""}</span>
+              <span>Safe-Keeper{pendingHandoverCount > 0 ? ` (${pendingHandoverCount})` : ""}</span>
             </Link>
           )}
           {isAdmin && (

@@ -11,18 +11,30 @@ type UserRow = {
   username: string | null;
   role: "USER" | "ADMIN" | "SUPER_ADMIN" | "REVOK_STEWARD";
   status: "ACTIVE" | "RESTRICTED" | "BANNED" | "DELETED";
+  safeKeeperName?: string | null;
   custodyLocation?: string | null;
   createdAt: Date | string;
 };
 
 type UserDetail = {
   image: string | null;
+  email: string | null;
   phoneNumber: string | null;
   role: string;
   status: string;
+  safeKeeperName?: string | null;
   custodyLocation?: string | null;
   createdAt: string;
   _count: { claims: number; lostItems: number; foundItems: number; sentReportMessages: number; ownedReportMessages: number };
+  custodyItems?: Array<{
+    id: string;
+    title: string;
+    status: string;
+    custodyStatus: string | null;
+    custodyLocation: string | null;
+    custodyReceivedAt: string | null;
+    user: { name: string; username: string | null; phoneNumber: string | null } | null;
+  }>;
 };
 
 function formatRoleLabel(role: string) {
@@ -57,6 +69,7 @@ export default function AdminUserManagement({
   const [detailsByUserId, setDetailsByUserId] = useState<Record<string, UserDetail>>({});
   const [loadingDetailsId, setLoadingDetailsId] = useState<string | null>(null);
   const [assignModalUser, setAssignModalUser] = useState<UserRow | null>(null);
+  const [safeKeeperDisplayName, setSafeKeeperDisplayName] = useState("");
   const [collectionLocation, setCollectionLocation] = useState("");
   const [assignError, setAssignError] = useState("");
   const router = useRouter();
@@ -115,6 +128,7 @@ export default function AdminUserManagement({
 
   function openSafeKeeperModal(user: UserRow) {
     setAssignModalUser(user);
+    setSafeKeeperDisplayName(user.safeKeeperName ?? user.name);
     setCollectionLocation(user.custodyLocation ?? "");
     setAssignError("");
     setMessage("");
@@ -123,9 +137,10 @@ export default function AdminUserManagement({
   async function submitSafeKeeperAssignment(event: FormEvent) {
     event.preventDefault();
     if (!assignModalUser) return;
-    const trimmed = collectionLocation.trim();
-    if (trimmed.length < 2) {
-      setAssignError("Enter a collection location (e.g. Central Library, CSE Department Office, Main Office).");
+    const trimmedName = safeKeeperDisplayName.trim();
+    const trimmedLocation = collectionLocation.trim();
+    if (trimmedName.length < 2 || trimmedLocation.length < 2) {
+      setAssignError("Enter both a Safe-Keeper display name (e.g. Adarsh) and a collection location (e.g. Central Library).");
       return;
     }
     setBusyId(assignModalUser.id);
@@ -138,7 +153,8 @@ export default function AdminUserManagement({
         body: JSON.stringify({
           userId: assignModalUser.id,
           assign: true,
-          custodyLocation: trimmed,
+          safeKeeperName: trimmedName,
+          custodyLocation: trimmedLocation,
         }),
       });
       const result = await response.json();
@@ -146,8 +162,8 @@ export default function AdminUserManagement({
       const wasSafeKeeper = assignModalUser.role === "REVOK_STEWARD";
       setMessage(
         wasSafeKeeper
-          ? `Collection location updated for ${assignModalUser.name} (${trimmed}).`
-          : `${assignModalUser.name} is now an active Safe-Keeper at ${trimmed}.`,
+          ? `Safe-Keeper updated: ${trimmedLocation} — Safe-Keeper: ${trimmedName}.`
+          : `${assignModalUser.name} is now an active Safe-Keeper (${trimmedLocation} — Safe-Keeper: ${trimmedName}).`,
       );
       setAssignModalUser(null);
       setDetailsByUserId((prev) => {
@@ -266,7 +282,7 @@ export default function AdminUserManagement({
             {user.status === "ACTIVE" && user.role === "REVOK_STEWARD" && (
               <>
                 <button className="button button-outline" disabled={busyId === user.id} onClick={() => openSafeKeeperModal(user)}>
-                  Edit location
+                  Edit Safe-Keeper
                 </button>
                 <button className="button button-outline" disabled={busyId === user.id} onClick={() => void updateUser(user, "USER_STEWARD")}>
                   Remove Safe-Keeper
@@ -321,7 +337,13 @@ export default function AdminUserManagement({
           </div>
         </div>
         <p><strong>Moderation status:</strong> {moderationNotice}</p>
-        <p><strong>Phone number:</strong> {details.phoneNumber ?? "Not provided"}</p>
+        <p><strong>Email:</strong> {details.email ?? "Not provided"} · <strong>Phone number:</strong> {details.phoneNumber ?? "Not provided"}</p>
+        {details.role === "REVOK_STEWARD" && (
+          <p>
+            <strong>Safe-Keeper display:</strong>{" "}
+            {details.custodyLocation || "Location not set"} — Safe-Keeper: {details.safeKeeperName || user.name}
+          </p>
+        )}
         <div className="admin-detail-links" aria-label="User activity counts">
           <Link className="button button-outline" href={`/admin/reports?type=LOST&mode=all&userId=${encodeURIComponent(user.id)}`}>
             Lost reports ({details._count.lostItems})
@@ -336,6 +358,23 @@ export default function AdminUserManagement({
             Messages ({details._count.sentReportMessages} sent · {details._count.ownedReportMessages} received)
           </Link>
         </div>
+        {details.custodyItems && details.custodyItems.length > 0 && (
+          <div style={{ marginTop: "10px", display: "grid", gap: "6px" }}>
+            <strong>Items held as Safe-Keeper ({details.custodyItems.length})</strong>
+            {details.custodyItems.map((item) => (
+              <div key={item.id} className="notice-card" style={{ padding: "8px 10px", fontSize: "13px" }}>
+                <strong>{item.title}</strong> ({item.custodyStatus === "HANDED_OVER" || item.status === "RECOVERED" ? "Returned" : "In custody"})
+                {item.user && (
+                  <span>
+                    {" "}· Shared by {item.user.name}
+                    {item.user.username ? ` (@${item.user.username})` : ""}
+                    {item.user.phoneNumber ? ` · Phone: ${item.user.phoneNumber}` : ""}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     );
   }
@@ -381,12 +420,28 @@ export default function AdminUserManagement({
         <div className="admin-inline-modal" role="dialog" aria-modal="true" aria-labelledby="assign-safekeeper-heading">
           <form className="admin-inline-modal-card" onSubmit={(event) => void submitSafeKeeperAssignment(event)}>
             <h3 id="assign-safekeeper-heading">
-              {assignModalUser.role === "REVOK_STEWARD" ? "Edit Safe-Keeper Collection Location" : "Assign Safe-Keeper"}
+              {assignModalUser.role === "REVOK_STEWARD" ? "Edit Safe-Keeper Assignment" : "Assign Safe-Keeper"}
             </h3>
             <p className="admin-inline-modal-user">
               <strong>{assignModalUser.name}</strong>
               <span>{assignModalUser.username ? ` · @${assignModalUser.username}` : " · No username"}</span>
             </p>
+            <label className="auth-field">
+              Safe-Keeper display name (required)
+              <input
+                type="text"
+                value={safeKeeperDisplayName}
+                onChange={(event) => setSafeKeeperDisplayName(event.target.value)}
+                placeholder="e.g. Adarsh, Library Desk Staff"
+                minLength={2}
+                maxLength={120}
+                required
+                autoFocus
+              />
+              <small style={{ color: "var(--muted)" }}>
+                Shown under Report Found (the account&apos;s username is hidden from finders).
+              </small>
+            </label>
             <label className="auth-field">
               Collection location (required)
               <input
@@ -397,7 +452,6 @@ export default function AdminUserManagement({
                 minLength={2}
                 maxLength={180}
                 required
-                autoFocus
               />
             </label>
             {assignError && <p className="auth-message" role="alert">{assignError}</p>}
@@ -445,8 +499,11 @@ export default function AdminUserManagement({
                     <td>{user.username ? `@${user.username}` : "—"}</td>
                     <td>
                       {formatRoleLabel(user.role)}
-                      {user.role === "REVOK_STEWARD" && user.custodyLocation ? (
-                        <small style={{ display: "block", color: "var(--muted)" }}>{user.custodyLocation}</small>
+                      {user.role === "REVOK_STEWARD" && (user.custodyLocation || user.safeKeeperName) ? (
+                        <small style={{ display: "block", color: "var(--muted)" }}>
+                          {user.safeKeeperName ? `${user.safeKeeperName} · ` : ""}
+                          {user.custodyLocation ?? ""}
+                        </small>
                       ) : null}
                     </td>
                     <td>

@@ -32,6 +32,7 @@ export async function GET(request: Request) {
         username: true,
         role: true,
         status: true,
+        safeKeeperName: true,
         custodyLocation: true,
         createdAt: true,
       },

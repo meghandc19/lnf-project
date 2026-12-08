@@ -63,14 +63,14 @@ export async function POST(request: Request) {
     if (parsed.data.occurredAt.getTime() > Date.now()) return Response.json({ message: "The date cannot be in the future." }, { status: 400 });
 
     const wantsCustodianHandover = parsed.data.type === "FOUND" && parsed.data.custodyStatus === "HANDOVER_PENDING";
-    let selectedCustodian: { id: string; name: string; username: string | null; custodyLocation: string | null } | null = null;
+    let selectedCustodian: { id: string; name: string; username: string | null; safeKeeperName: string | null; custodyLocation: string | null } | null = null;
     if (wantsCustodianHandover) {
       if (parsed.data.stewardId === user.id) {
         return Response.json({ message: "Choose Keep it with me or select another Safe-Keeper." }, { status: 400 });
       }
       selectedCustodian = await prisma.user.findFirst({
         where: { id: parsed.data.stewardId, role: "REVOK_STEWARD", status: "ACTIVE", custodyLocation: { not: null } },
-        select: { id: true, name: true, username: true, custodyLocation: true },
+        select: { id: true, name: true, username: true, safeKeeperName: true, custodyLocation: true },
       });
       if (!selectedCustodian || !selectedCustodian.custodyLocation?.trim()) {
         return Response.json({ message: "The selected Safe-Keeper is currently unavailable. Choose another Safe-Keeper or keep it with you." }, { status: 404 });
@@ -186,7 +186,7 @@ export async function POST(request: Request) {
           qrPayload: credentials.qrPayload,
           backupCode: credentials.backupCode,
           expiresAt: credentials.expiresAt.toISOString(),
-          custodianName: selectedCustodian.name,
+          custodianName: selectedCustodian.safeKeeperName?.trim() || selectedCustodian.name,
           custodyLocation: selectedCustodian.custodyLocation ?? "",
         };
       }

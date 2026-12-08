@@ -159,6 +159,45 @@ export default function StewardDashboard({ autoOpenScanner = false }: { autoOpen
   const [resolved, setResolved] = useState<ResolvedHandover | null>(null);
   const [objectFilter, setObjectFilter] = useState<"all" | "received" | "awaiting" | "returned">("all");
   const [friendStatus, setFriendStatus] = useState<Record<string, string>>({});
+  const [quickCodeId, setQuickCodeId] = useState("");
+  const [quickCode, setQuickCode] = useState("");
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editLocation, setEditLocation] = useState("");
+
+  function startEditItem(item: CustodyItem) {
+    setEditingItemId(item.id);
+    setEditTitle(item.title);
+    setEditDescription(item.description);
+    setEditLocation(item.location);
+    setMessage("");
+  }
+
+  async function saveEditItem(itemId: string) {
+    if (busyId) return;
+    setBusyId(`edit-${itemId}`);
+    setMessage("");
+    try {
+      const response = await fetch(`/api/items/${encodeURIComponent(itemId)}?type=FOUND`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: editTitle.trim(),
+          description: editDescription.trim(),
+          location: editLocation.trim(),
+        }),
+      });
+      await readResponse(response);
+      setEditingItemId(null);
+      setMessage("Item details updated. The finder's report now reflects these changes.");
+      await load();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not update item details.");
+    } finally {
+      setBusyId("");
+    }
+  }
 
   async function addFinderAsFriend(username: string) {
     if (!username || friendStatus[username] === "sending") return;
@@ -317,6 +356,9 @@ export default function StewardDashboard({ autoOpenScanner = false }: { autoOpen
   }
 
   const pendingRequests = requests.filter((req) => req.status === "PENDING");
+  const effectiveQuickCodeId = pendingRequests.some((req) => req.id === quickCodeId)
+    ? quickCodeId
+    : (pendingRequests[0]?.id ?? "");
 
   return (
     <section className="dashboard-claims" id="custodian-handover">
@@ -336,13 +378,60 @@ export default function StewardDashboard({ autoOpenScanner = false }: { autoOpen
               setScannerOpen((open) => !open);
             }}
           >
-            {scannerOpen ? "Close QR Scanner" : "Accept Handover"}
+            {scannerOpen ? "Close QR Scanner" : "Scan QR Code"}
           </button>
           <Link className="button button-outline" href="/handover">
-            Full handover desk
+            Full Safe-Keeper desk
           </Link>
         </div>
       </div>
+
+      {!scannerOpen && pendingRequests.length > 0 && (
+        <form
+          className="notice-card"
+          style={{ marginBottom: "14px", display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (effectiveQuickCodeId && /^\d{4}$/.test(quickCode)) {
+              void resolveByCode(effectiveQuickCodeId, quickCode);
+            }
+          }}
+        >
+          <strong style={{ marginRight: "4px" }}>Quick 4-digit code:</strong>
+          {pendingRequests.length > 1 && (
+            <select
+              aria-label="Select pending handover item"
+              value={effectiveQuickCodeId}
+              onChange={(event) => setQuickCodeId(event.target.value)}
+              disabled={Boolean(busyId)}
+            >
+              {pendingRequests.map((req) => (
+                <option key={req.id} value={req.id}>
+                  {req.foundItem.title} ({req.finder.name})
+                </option>
+              ))}
+            </select>
+          )}
+          <input
+            type="text"
+            inputMode="numeric"
+            maxLength={4}
+            aria-label="Enter 4-digit handover code"
+            placeholder="4-digit code"
+            value={quickCode}
+            onChange={(event) => setQuickCode(event.target.value.replace(/\D/g, "").slice(0, 4))}
+            style={{ width: "130px" }}
+            disabled={Boolean(busyId)}
+          />
+          <button
+            type="submit"
+            className="button button-primary"
+            disabled={Boolean(busyId) || !effectiveQuickCodeId || quickCode.length !== 4}
+          >
+            {busyId === effectiveQuickCodeId ? "Verifying..." : "Verify code"}
+          </button>
+        </form>
+      )}
 
       {message && <p className="auth-message" role="status">{message}</p>}
 
@@ -512,6 +601,16 @@ export default function StewardDashboard({ autoOpenScanner = false }: { autoOpen
                         <div className="button-row" style={{ marginTop: "6px" }}>
                           <Link className="button button-outline" href={`/items/found/${encodeURIComponent(item.id)}`}>View item details</Link>
                           <Link className="button button-outline" href={`/dashboard/reports/found/${encodeURIComponent(item.id)}/communications`}>Message finder</Link>
+                          {!isReturned && (
+                            <button
+                              type="button"
+                              className="button button-outline"
+                              disabled={Boolean(busyId)}
+                              onClick={() => (editingItemId === item.id ? setEditingItemId(null) : startEditItem(item))}
+                            >
+                              {editingItemId === item.id ? "Cancel edit" : "Edit item details"}
+                            </button>
+                          )}
                           {finderUsername && (
                             <button
                               type="button"
@@ -523,6 +622,36 @@ export default function StewardDashboard({ autoOpenScanner = false }: { autoOpen
                             </button>
                           )}
                         </div>
+                        {editingItemId === item.id && (
+                          <form
+                            style={{ marginTop: "10px", display: "grid", gap: "8px", padding: "10px", borderRadius: "10px", background: "#f5faf6", border: "1px solid var(--line)" }}
+                            onSubmit={(event) => {
+                              event.preventDefault();
+                              void saveEditItem(item.id);
+                            }}
+                          >
+                            <label className="auth-field">
+                              Item name
+                              <input type="text" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} minLength={3} maxLength={120} required />
+                            </label>
+                            <label className="auth-field">
+                              Found location
+                              <input type="text" value={editLocation} onChange={(e) => setEditLocation(e.target.value)} minLength={3} maxLength={160} required />
+                            </label>
+                            <label className="auth-field">
+                              Description
+                              <textarea rows={3} value={editDescription} onChange={(e) => setEditDescription(e.target.value)} minLength={10} maxLength={1000} required />
+                            </label>
+                            <div className="button-row">
+                              <button className="button button-primary" type="submit" disabled={Boolean(busyId)}>
+                                {busyId === `edit-${item.id}` ? "Saving..." : "Save item changes"}
+                              </button>
+                              <button className="button button-outline" type="button" onClick={() => setEditingItemId(null)}>
+                                Cancel
+                              </button>
+                            </div>
+                          </form>
+                        )}
                       </div>
                     </div>
                   </article>

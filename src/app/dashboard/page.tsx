@@ -39,7 +39,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
             category: true,
             _count: { select: { reportMessages: { where: { parentMessageId: null } } } },
             claims: { where: { status: { in: ["PENDING", "APPROVED"] } }, select: { id: true } },
-            custodian: { select: { name: true, username: true, custodyLocation: true } },
+            custodian: { select: { name: true, safeKeeperName: true, custodyLocation: true } },
             handovers: {
               orderBy: { createdAt: "desc" },
               take: 1,
@@ -47,7 +47,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
                 status: true,
                 createdAt: true,
                 respondedAt: true,
-                steward: { select: { name: true, username: true, custodyLocation: true } },
+                steward: { select: { name: true, safeKeeperName: true, custodyLocation: true } },
               },
             },
           },
@@ -74,10 +74,10 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
             ? "Handed over to verified owner"
             : null;
     const custodianName =
+      foundReport?.custodian?.safeKeeperName ??
       foundReport?.custodian?.name ??
-      foundReport?.custodian?.username ??
+      latestHandover?.steward.safeKeeperName ??
       latestHandover?.steward.name ??
-      latestHandover?.steward.username ??
       null;
     const custodianLocation =
       foundReport?.custodyLocation ??

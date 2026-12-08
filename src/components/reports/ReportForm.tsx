@@ -143,7 +143,7 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
   }, []);
 
   useEffect(() => {
-    if (!isLost) void fetch("/api/handovers").then(async (response) => { const result = await response.json(); if (response.ok) setAvailableStewards(result.stewards ?? []); }).catch(() => undefined);
+    if (!isLost) void fetch("/api/handovers", { cache: "no-store" }).then(async (response) => { const result = await response.json(); if (response.ok) setAvailableStewards(result.stewards ?? []); }).catch(() => undefined);
   }, [isLost]);
 
   async function requestStewardHandover() {

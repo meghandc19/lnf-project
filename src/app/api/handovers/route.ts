@@ -23,6 +23,23 @@ const actionSchema = z.object({
 export async function GET() {
   try {
     const user = await requireLogin();
+    const rawStewards = await prisma.user.findMany({
+      where: {
+        id: { not: user.id },
+        role: "REVOK_STEWARD",
+        status: "ACTIVE",
+        custodyLocation: { not: null },
+        NOT: { custodyLocation: "" },
+      },
+      select: { id: true, name: true, safeKeeperName: true, custodyLocation: true },
+      orderBy: [{ custodyLocation: "asc" }, { name: "asc" }],
+    });
+    const stewards = rawStewards.map((s) => ({
+      id: s.id,
+      name: s.safeKeeperName?.trim() || s.name,
+      custodyLocation: s.custodyLocation,
+    }));
+
     if (user.role === "REVOK_STEWARD") {
       const [requests, itemsInCustody, claims] = await Promise.all([
         prisma.handoverRequest.findMany({
@@ -79,14 +96,9 @@ export async function GET() {
           include: { user: { select: { name: true, username: true } }, foundItem: { select: { title: true } } },
         }),
       ]);
-      return Response.json({ requests, itemsInCustody, claims });
+      return Response.json({ requests, itemsInCustody, claims, stewards }, { headers: { "Cache-Control": "private, no-store" } });
     }
-    const stewards = await prisma.user.findMany({
-      where: { role: "REVOK_STEWARD", status: "ACTIVE", custodyLocation: { not: null } },
-      select: { id: true, name: true, custodyLocation: true },
-      orderBy: { name: "asc" },
-    });
-    return Response.json({ stewards });
+    return Response.json({ stewards }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return handleApiError(error);
   }
@@ -112,7 +124,7 @@ export async function POST(request: Request) {
       }),
       prisma.user.findFirst({
         where: { id: parsed.data.stewardId, role: "REVOK_STEWARD", status: "ACTIVE", custodyLocation: { not: null } },
-        select: { id: true, name: true, custodyLocation: true },
+        select: { id: true, name: true, safeKeeperName: true, custodyLocation: true },
       }),
     ]);
     if (!item || !steward || !steward.custodyLocation?.trim()) {
@@ -188,7 +200,7 @@ export async function POST(request: Request) {
           qrPayload: credentials.qrPayload,
           backupCode: credentials.backupCode,
           expiresAt: credentials.expiresAt.toISOString(),
-          custodianName: steward.name,
+          custodianName: steward.safeKeeperName?.trim() || steward.name,
           custodyLocation: steward.custodyLocation,
         },
       },

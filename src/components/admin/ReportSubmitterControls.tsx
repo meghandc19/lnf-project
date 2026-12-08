@@ -48,10 +48,14 @@ export default function ReportSubmitterControls({ user, actorRole }: { user: Sub
     };
     const subject = action === "USER" ? `remove Admin access from ${user.name}` : `${labels[action]} ${user.name}`;
     let custodyLocation: string | undefined;
+    let safeKeeperName: string | undefined;
     if (action === "STEWARD") {
-      const entered = window.prompt(`Enter collection location for ${user.name} (e.g. Central Library, CSE Department Office):`);
-      if (!entered || entered.trim().length < 2) return;
-      custodyLocation = entered.trim();
+      const enteredName = window.prompt(`Enter Safe-Keeper display name for ${user.name} (e.g. Adarsh):`, user.name);
+      if (!enteredName || enteredName.trim().length < 2) return;
+      const enteredLoc = window.prompt(`Enter collection location for ${enteredName.trim()} (e.g. Central Library, CSE Department Office):`);
+      if (!enteredLoc || enteredLoc.trim().length < 2) return;
+      safeKeeperName = enteredName.trim();
+      custodyLocation = enteredLoc.trim();
     } else if (!window.confirm(`Are you sure you want to ${subject}?`)) return;
     if (action === "DELETE" && window.prompt("Type DELETE ACCOUNT to confirm permanent removal.") !== "DELETE ACCOUNT") return;
 
@@ -63,7 +67,7 @@ export default function ReportSubmitterControls({ user, actorRole }: { user: Sub
       const response = await fetch(isStewardChange ? "/api/admin/stewards" : isRoleChange ? `/api/admin/users/${encodeURIComponent(user.id)}/role` : `/api/admin/users/${encodeURIComponent(user.id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(isStewardChange ? { userId: user.id, assign: action === "STEWARD", ...(custodyLocation ? { custodyLocation } : {}) } : isRoleChange ? { role: action } : { action, reason: "Action taken from the report review queue." }),
+        body: JSON.stringify(isStewardChange ? { userId: user.id, assign: action === "STEWARD", ...(safeKeeperName ? { safeKeeperName } : {}), ...(custodyLocation ? { custodyLocation } : {}) } : isRoleChange ? { role: action } : { action, reason: "Action taken from the report review queue." }),
       });
       const result = await response.json();
       if (!response.ok) {

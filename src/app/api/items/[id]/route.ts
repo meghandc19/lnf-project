@@ -48,10 +48,39 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const category = categoryName ? await prisma.category.upsert({ where: { name: categoryName }, create: { name: categoryName }, update: {}, select: { id: true } }) : null;
     const where = reportOwnerWhere(id, user.id);
     if (type === "FOUND") {
+      if (user.role === "REVOK_STEWARD") {
+        const heldByKeeper = await prisma.foundItem.findFirst({
+          where: { id, custodianId: user.id, custodyStatus: "WITH_STEWARD", deletedAt: null },
+          select: { id: true },
+        });
+        if (heldByKeeper) {
+          const keeperUpdate = await prisma.foundItem.updateMany({
+            where: { id, custodianId: user.id, custodyStatus: "WITH_STEWARD", deletedAt: null },
+            data: {
+              ...editableFields,
+              ...(category ? { categoryId: category.id } : {}),
+              ...(occurredAt ? { foundAt: occurredAt } : {}),
+            },
+          });
+          if (!keeperUpdate.count) {
+            return Response.json({ message: "Report not found or not editable." }, { status: 404 });
+          }
+          await prisma.auditLog.create({
+            data: {
+              actorId: user.id,
+              action: "SAFE_KEEPER_ITEM_UPDATED",
+              entityType: "FOUND_ITEM",
+              entityId: id,
+              details: { updatedFields: Object.keys(editableFields) },
+            },
+          });
+          return Response.json({ ok: true });
+        }
+      }
       const activeClaims = await prisma.claim.count({ where: { foundItemId: id, status: { in: ["PENDING", "APPROVED"] } } });
       if (activeClaims) return Response.json({ message: "This item has active claim requests. Editing it is temporarily unavailable until the claims are resolved." }, { status: 409 });
       const custody = await prisma.foundItem.findFirst({ where, select: { custodianId: true, custodyStatus: true } });
-      if (custody?.custodianId || custody?.custodyStatus === "HANDOVER_PENDING" || custody?.custodyStatus === "WITH_STEWARD" || custody?.custodyStatus === "HANDED_OVER") return Response.json({ message: "This item is in a Steward handover or custody. Editing is temporarily unavailable." }, { status: 409 });
+      if (custody?.custodianId || custody?.custodyStatus === "HANDOVER_PENDING" || custody?.custodyStatus === "WITH_STEWARD" || custody?.custodyStatus === "HANDED_OVER") return Response.json({ message: "This item is in a Safe-Keeper handover or custody. Editing is temporarily unavailable." }, { status: 409 });
     }
     const data = { ...editableFields, ...(category ? { categoryId: category.id } : {}), ...(occurredAt ? type === "LOST" ? { lostAt: occurredAt } : { foundAt: occurredAt } : {}), ...(Object.keys(editableFields).length || category || occurredAt ? { moderation: "PENDING" as const } : {}), ...(status ? { status } : {}) };
     const result = type === "LOST" ? await prisma.lostItem.updateMany({ where, data }) : await prisma.foundItem.updateMany({ where: { ...where, custodianId: null, claims: { none: { status: { in: ["PENDING", "APPROVED"] } } }, OR: [{ custodyStatus: null }, { custodyStatus: { not: "HANDOVER_PENDING" } }] }, data });

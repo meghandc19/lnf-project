@@ -105,6 +105,7 @@ model User {
 
   role   UserRole   @default(USER)
   status UserStatus @default(ACTIVE)
+  safeKeeperName  String? @db.VarChar(120)
   custodyLocation String? @db.VarChar(180)
 
   createdAt DateTime @default(now())

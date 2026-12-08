@@ -8,6 +8,7 @@ export const runtime = "nodejs";
 const schema = z.object({
   userId: z.string().min(1),
   assign: z.boolean(),
+  safeKeeperName: z.string().trim().min(2).max(120).optional(),
   custodyLocation: z.string().trim().min(2).max(180).optional(),
 }).strict();
 
@@ -16,7 +17,33 @@ export async function GET() {
     await requireAdmin();
     const stewards = await prisma.user.findMany({
       where: { role: "REVOK_STEWARD", status: "ACTIVE" },
-      select: { id: true, name: true, username: true, image: true, custodyLocation: true },
+      select: {
+        id: true,
+        name: true,
+        username: true,
+        email: true,
+        phoneNumber: true,
+        image: true,
+        safeKeeperName: true,
+        custodyLocation: true,
+        createdAt: true,
+        custodyItems: {
+          where: { deletedAt: null },
+          orderBy: { custodyReceivedAt: "desc" },
+          take: 50,
+          select: {
+            id: true,
+            title: true,
+            status: true,
+            custodyStatus: true,
+            custodyLocation: true,
+            custodyReceivedAt: true,
+            location: true,
+            images: { take: 1, select: { url: true } },
+            user: { select: { id: true, name: true, username: true, phoneNumber: true } },
+          },
+        },
+      },
       orderBy: { name: "asc" },
     });
     return Response.json({ stewards });
@@ -30,15 +57,23 @@ export async function PATCH(request: Request) {
     if (!isSameOriginRequest(request)) return Response.json({ message: "This request is not allowed." }, { status: 403 });
     const actor = await requireAdmin();
     const parsed = schema.safeParse(await request.json().catch(() => null));
-    if (!parsed.success) return Response.json({ message: "Choose an eligible user and enter a valid collection location (2–180 characters)." }, { status: 400 });
+    if (!parsed.success) {
+      return Response.json(
+        { message: "Choose an eligible user and enter a valid Safe-Keeper name (2–120 chars) and collection location (2–180 chars)." },
+        { status: 400 },
+      );
+    }
 
-    if (parsed.data.assign && !parsed.data.custodyLocation?.trim()) {
-      return Response.json({ message: "An assigned collection location is required (e.g. Central Library, CSE Department Office)." }, { status: 400 });
+    if (parsed.data.assign && (!parsed.data.safeKeeperName?.trim() || !parsed.data.custodyLocation?.trim())) {
+      return Response.json(
+        { message: "Both Safe-Keeper display name and collection location are required (e.g. Adarsh · Central Library)." },
+        { status: 400 },
+      );
     }
 
     const target = await prisma.user.findUnique({
       where: { id: parsed.data.userId },
-      select: { id: true, role: true, status: true, custodyLocation: true },
+      select: { id: true, role: true, status: true, safeKeeperName: true, custodyLocation: true },
     });
     if (!target || target.status !== "ACTIVE" || !["USER", "REVOK_STEWARD"].includes(target.role)) {
       return Response.json({ message: "Only active standard users can be assigned or updated as Safe-Keepers." }, { status: 409 });
@@ -49,11 +84,12 @@ export async function PATCH(request: Request) {
 
     await prisma.$transaction(async (tx) => {
       if (parsed.data.assign) {
+        const displayName = parsed.data.safeKeeperName!.trim();
         const location = parsed.data.custodyLocation!.trim();
         const wasSteward = target.role === "REVOK_STEWARD";
         await tx.user.update({
           where: { id: target.id },
-          data: { role: "REVOK_STEWARD", custodyLocation: location },
+          data: { role: "REVOK_STEWARD", safeKeeperName: displayName, custodyLocation: location },
         });
         await tx.auditLog.create({
           data: {
@@ -62,6 +98,8 @@ export async function PATCH(request: Request) {
             entityType: "USER",
             entityId: target.id,
             details: {
+              previousName: target.safeKeeperName,
+              safeKeeperName: displayName,
               previousLocation: target.custodyLocation,
               custodyLocation: location,
             },
@@ -76,7 +114,7 @@ export async function PATCH(request: Request) {
         }
         await tx.user.update({
           where: { id: target.id },
-          data: { role: "USER", custodyLocation: null },
+          data: { role: "USER", safeKeeperName: null, custodyLocation: null },
         });
         await tx.auditLog.create({
           data: {
@@ -84,7 +122,7 @@ export async function PATCH(request: Request) {
             action: "STEWARD_REVOKED",
             entityType: "USER",
             entityId: target.id,
-            details: { previousLocation: target.custodyLocation },
+            details: { previousName: target.safeKeeperName, previousLocation: target.custodyLocation },
           },
         });
         const pendingHandovers = await tx.handoverRequest.findMany({
