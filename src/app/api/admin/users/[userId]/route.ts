@@ -26,8 +26,8 @@ export async function GET(
     const limit = checkRateLimit(hashRateLimitKey("admin-user-detail", actor.id), 300, 60 * 60 * 1000);
     if (!limit.allowed) return rateLimitResponse(limit.retryAfterMs);
     const { userId } = await context.params;
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
+    const user = await prisma.user.findFirst({
+      where: { id: userId, role: { not: "SUPER_ADMIN" } },
       select: {
         id: true,
         name: true,

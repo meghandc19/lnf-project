@@ -67,9 +67,9 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     const latestHandover = foundReport?.handovers[0] ?? null;
     const handoverLabel =
       foundReport?.custodyStatus === "HANDOVER_PENDING" || latestHandover?.status === "PENDING"
-        ? "Handover requested · Waiting for custodian acceptance"
+        ? "Handover requested · Waiting for Safe-Keeper acceptance"
         : foundReport?.custodyStatus === "WITH_STEWARD" || latestHandover?.status === "ACCEPTED"
-          ? "Received by custodian"
+          ? "Received by Safe-Keeper"
           : foundReport?.custodyStatus === "HANDED_OVER"
             ? "Handed over to verified owner"
             : null;
@@ -90,8 +90,8 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
         : foundReport?.custodyReceivedAt ?? latestHandover?.respondedAt ?? null;
     return <article className="dashboard-report-card" key={`${type}-${report.id}`}>
       {report.images[0] ? <Image className="dashboard-report-image" src={report.images[0].url} width={120} height={100} alt="" unoptimized /> : <div className="dashboard-report-image dashboard-report-placeholder" aria-hidden="true">✳</div>}
-      <div className="dashboard-report-copy"><span className={`report-kind report-kind-${type.toLowerCase()}`}>{isFound ? "Found" : "Lost"}</span><h3>{report.title}</h3><p>{report.category.name} · {report.location}</p><small>{report.occurredAt?.toLocaleDateString()} · {report.status === "ACTIVE" ? "Active" : "Resolved / closed"}</small><small>Listed on {report.updatedAt.toLocaleDateString()}</small><span className={`report-review-status report-status-${report.moderation.toLowerCase()}`}>{report.moderation === "APPROVED" ? "Approved" : report.moderation === "FLAGGED" ? "Under review" : report.moderation === "BLOCKED" ? "Not published" : "Pending review"}</span>{handoverLabel && <small data-testid="finder-handover-status"><strong>{handoverLabel}</strong>{custodianName ? ` · Custodian: ${custodianName}` : ""}{custodianLocation ? ` (${custodianLocation})` : ""}{handoverTimestamp ? ` · ${handoverTimestamp.toLocaleString()}` : ""}</small>}<Link className="button button-outline" href={`/items/${type.toLowerCase()}/${report.id}`}>View report</Link></div>
-      <div className="dashboard-report-actions"><ReportActions id={report.id} type={type} status={report.status} locked={locked} /><Link className="button button-outline" href={`/dashboard/reports/${type.toLowerCase()}/${encodeURIComponent(report.id)}/communications`}>Hints ({report.communicationCount})</Link>{isFound && foundReport && !locked && <HandoverButton foundItemId={report.id} />}{locked && <small>This found report has an active claim or Custodian handover. Editing or deleting is paused until it is resolved.</small>}</div>
+      <div className="dashboard-report-copy"><span className={`report-kind report-kind-${type.toLowerCase()}`}>{isFound ? "Found" : "Lost"}</span><h3>{report.title}</h3><p>{report.category.name} · {report.location}</p><small>{report.occurredAt?.toLocaleDateString()} · {report.status === "ACTIVE" ? "Active" : "Resolved / closed"}</small><small>Listed on {report.updatedAt.toLocaleDateString()}</small><span className={`report-review-status report-status-${report.moderation.toLowerCase()}`}>{report.moderation === "APPROVED" ? "Approved" : report.moderation === "FLAGGED" ? "Under review" : report.moderation === "BLOCKED" ? "Not published" : "Pending review"}</span>{handoverLabel && <small data-testid="finder-handover-status"><strong>{handoverLabel}</strong>{custodianName ? ` · Safe-Keeper: ${custodianName}` : ""}{custodianLocation ? ` (${custodianLocation})` : ""}{handoverTimestamp ? ` · ${handoverTimestamp.toLocaleString()}` : ""}</small>}<Link className="button button-outline" href={`/items/${type.toLowerCase()}/${report.id}`}>View report</Link></div>
+      <div className="dashboard-report-actions"><ReportActions id={report.id} type={type} status={report.status} locked={locked} /><Link className="button button-outline" href={`/dashboard/reports/${type.toLowerCase()}/${encodeURIComponent(report.id)}/communications`}>Hints ({report.communicationCount})</Link>{isFound && foundReport && !locked && <HandoverButton foundItemId={report.id} />}{locked && <small>This found report has an active claim or Safe-Keeper handover. Editing or deleting is paused until it is resolved.</small>}</div>
     </article>;
   };
   const claimCount = sentClaims + receivedClaims;

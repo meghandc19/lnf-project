@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import HandoverCredentialCard, { type HandoverCredentialSummary } from "@/components/claims/HandoverCredentialCard";
 import HandoverQrScanner from "@/components/claims/HandoverQrScanner";
 
-type Custodian = { id: string; name: string; username: string | null; custodyLocation: string | null };
+type Custodian = { id: string; name: string; custodyLocation: string | null };
 type HandoverRequest = {
   id: string;
   status: string;
@@ -19,11 +19,16 @@ type HandoverRequest = {
 type CustodyItem = {
   id: string;
   title: string;
+  description: string;
   location: string;
   status: string;
+  custodyStatus: string | null;
   custodyLocation: string | null;
   custodyReceivedAt: string | null;
+  foundAt: string;
   category: { name: string };
+  images: { url: string }[];
+  user: { name: string; username: string | null } | null;
 };
 type CustodyClaim = {
   id: string;
@@ -50,7 +55,6 @@ type ResolvedHandover = {
   finder: {
     name: string;
     username: string | null;
-    phoneNumber: string | null;
   };
 };
 
@@ -80,7 +84,7 @@ export function HandoverButton({ foundItemId }: { foundItemId: string }) {
         if (active) setCustodians(result.stewards ?? []);
       })
       .catch((error: unknown) => {
-        if (active) setMessage(error instanceof Error ? error.message : "Could not load available Custodians.");
+        if (active) setMessage(error instanceof Error ? error.message : "Could not load available Safe-Keepers.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -102,7 +106,7 @@ export function HandoverButton({ foundItemId }: { foundItemId: string }) {
       });
       const result = await readResponse(response);
       if (result.handover) setHandover(result.handover);
-      setMessage(result.message ?? "Handover request sent. Custody changes only after the Custodian confirms receipt.");
+      setMessage(result.message ?? "Handover request sent. Custody changes only after the Safe-Keeper confirms physical receipt.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not send the handover request.");
     } finally {
@@ -110,9 +114,9 @@ export function HandoverButton({ foundItemId }: { foundItemId: string }) {
     }
   }
 
-  if (loading) return <small role="status">Loading available REVOK Custodians...</small>;
+  if (loading) return <small role="status">Loading available REVOK Safe-Keepers...</small>;
   if (!custodians.length) {
-    return <small role={message ? "alert" : "status"}>{message || "No REVOK Custodians are currently available."}</small>;
+    return <small role={message ? "alert" : "status"}>{message || "No REVOK Safe-Keepers are currently available."}</small>;
   }
 
   return (
@@ -120,18 +124,18 @@ export function HandoverButton({ foundItemId }: { foundItemId: string }) {
       {!handover ? (
         <>
           <label>
-            Transfer custody
+            Give it to a Safe-Keeper
             <select value={selected} onChange={(event) => setSelected(event.target.value)}>
-              <option value="">Choose a REVOK Custodian</option>
+              <option value="">Choose a REVOK Safe-Keeper</option>
               {custodians.map((custodian) => (
                 <option key={custodian.id} value={custodian.id}>
-                  {custodian.name}{custodian.custodyLocation ? ` · ${custodian.custodyLocation}` : ""}
+                  {custodian.custodyLocation ? `${custodian.custodyLocation} — Safe-Keeper: ${custodian.name}` : `Safe-Keeper: ${custodian.name}`}
                 </option>
               ))}
             </select>
           </label>
           <button className="button button-outline" disabled={busy || !selected} onClick={() => void submit()}>
-            {busy ? "Sending..." : "Request custodian handover"}
+            {busy ? "Sending..." : "Request Safe-Keeper handover"}
           </button>
         </>
       ) : (
@@ -153,6 +157,28 @@ export default function StewardDashboard({ autoOpenScanner = false }: { autoOpen
   const [scannerOpen, setScannerOpen] = useState(autoOpenScanner);
   const [codeInputs, setCodeInputs] = useState<Record<string, string>>({});
   const [resolved, setResolved] = useState<ResolvedHandover | null>(null);
+  const [objectFilter, setObjectFilter] = useState<"all" | "received" | "awaiting" | "returned">("all");
+  const [friendStatus, setFriendStatus] = useState<Record<string, string>>({});
+
+  async function addFinderAsFriend(username: string) {
+    if (!username || friendStatus[username] === "sending") return;
+    setFriendStatus((prev) => ({ ...prev, [username]: "sending" }));
+    try {
+      const response = await fetch("/api/account/friends", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof result.message === "string" ? result.message : "Could not send friend request.");
+      setFriendStatus((prev) => ({ ...prev, [username]: result.message ?? "Friend request sent." }));
+    } catch (error) {
+      setFriendStatus((prev) => ({
+        ...prev,
+        [username]: error instanceof Error ? error.message : "Could not send friend request.",
+      }));
+    }
+  }
 
   async function load() {
     try {
@@ -296,7 +322,7 @@ export default function StewardDashboard({ autoOpenScanner = false }: { autoOpen
     <section className="dashboard-claims" id="custodian-handover">
       <div className="dashboard-section-heading">
         <div>
-          <h2>Custodian Handover Desk</h2>
+          <h2>Safe-Keeper Dashboard</h2>
           <p>
             Pending handover requests: <strong>{pendingRequests.length}</strong>
           </p>
@@ -356,10 +382,9 @@ export default function StewardDashboard({ autoOpenScanner = false }: { autoOpen
                 <dd>
                   {resolved.finder.name}
                   {resolved.finder.username ? ` · @${resolved.finder.username}` : ""}
-                  {resolved.finder.phoneNumber ? ` · ${resolved.finder.phoneNumber}` : ""}
                 </dd>
               </div>
-              <div><dt>Collection location</dt><dd>{resolved.custodyLocation || "Assigned custody desk"}</dd></div>
+              <div><dt>Collection location</dt><dd>{resolved.custodyLocation || "Assigned Safe-Keeper location"}</dd></div>
             </dl>
           </div>
           <div className="button-row">
@@ -424,20 +449,106 @@ export default function StewardDashboard({ autoOpenScanner = false }: { autoOpen
             </div>
           )}
         </article>
-      )) : !message && <p>No custodian handover requests yet.</p>}
+      )) : !message && <p>No Safe-Keeper handover requests yet.</p>}
 
-      <h3>Items in Your Custody</h3>
-      {loading ? null : itemsInCustody.length ? itemsInCustody.map((item) => (
-        <article className="dashboard-claim-card" key={item.id}>
-          <strong>{item.title}</strong>
-          <span>
-            {item.category.name} · Found at {item.location}
-            {item.custodyLocation ? ` · Stored at ${item.custodyLocation}` : ""}
-          </span>
-          <small>{item.status.toLowerCase()}</small>
-          <Link className="button button-outline" href={`/items/found/${encodeURIComponent(item.id)}`}>View item</Link>
-        </article>
-      )) : !message && <p>No items currently in your custody.</p>}
+      <div id="safe-keeper-objects" style={{ marginTop: "20px" }}>
+        <div className="dashboard-section-heading" style={{ marginBottom: "10px" }}>
+          <h3>Safe-Keeper Objects ({itemsInCustody.length + pendingRequests.length})</h3>
+          <div className="button-row">
+            <button type="button" className={`button ${objectFilter === "all" ? "button-primary" : "button-outline"}`} onClick={() => setObjectFilter("all")}>All</button>
+            <button type="button" className={`button ${objectFilter === "received" ? "button-primary" : "button-outline"}`} onClick={() => setObjectFilter("received")}>Received</button>
+            <button type="button" className={`button ${objectFilter === "awaiting" ? "button-primary" : "button-outline"}`} onClick={() => setObjectFilter("awaiting")}>Awaiting handover</button>
+            <button type="button" className={`button ${objectFilter === "returned" ? "button-primary" : "button-outline"}`} onClick={() => setObjectFilter("returned")}>Returned</button>
+          </div>
+        </div>
+        {loading ? null : (() => {
+          const receivedItems = itemsInCustody.filter((item) => item.custodyStatus === "WITH_STEWARD" && item.status !== "RECOVERED");
+          const returnedItems = itemsInCustody.filter((item) => item.custodyStatus === "HANDED_OVER" || item.status === "RECOVERED");
+          const shownCustodyItems =
+            objectFilter === "received"
+              ? receivedItems
+              : objectFilter === "returned"
+                ? returnedItems
+                : objectFilter === "awaiting"
+                  ? []
+                  : itemsInCustody;
+          const shownAwaiting = objectFilter === "all" || objectFilter === "awaiting" ? pendingRequests : [];
+          if (!shownCustodyItems.length && !shownAwaiting.length) {
+            return !message ? <p>No items in this Safe-Keeper Objects view.</p> : null;
+          }
+          return (
+            <div style={{ display: "grid", gap: "12px" }}>
+              {shownCustodyItems.map((item) => {
+                const isReturned = item.custodyStatus === "HANDED_OVER" || item.status === "RECOVERED";
+                const finderUsername = item.user?.username ?? null;
+                const friendNote = finderUsername ? friendStatus[finderUsername] : undefined;
+                return (
+                  <article className="dashboard-claim-card" key={item.id}>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", alignItems: "flex-start" }}>
+                      {item.images[0]?.url && (
+                        <Image
+                          src={item.images[0].url}
+                          width={96}
+                          height={80}
+                          alt={item.title}
+                          unoptimized
+                          style={{ borderRadius: "10px", objectFit: "cover" }}
+                        />
+                      )}
+                      <div style={{ flex: "1 1 240px", display: "grid", gap: "4px" }}>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
+                          <strong>{item.title}</strong>
+                          <span className="status-chip">{isReturned ? "Returned to owner" : "Received from finder"}</span>
+                        </div>
+                        <span>{item.category.name} · {item.description}</span>
+                        <small>
+                          Found: {new Date(item.foundAt).toLocaleDateString()} at {item.location}
+                          {item.custodyReceivedAt ? ` · Received: ${new Date(item.custodyReceivedAt).toLocaleString()}` : ""}
+                        </small>
+                        <small>
+                          Collection location: {item.custodyLocation || "Assigned Safe-Keeper location"} · Status: {item.status.toLowerCase()}
+                          {item.user ? ` · Finder: ${item.user.name}${finderUsername ? ` (@${finderUsername})` : ""}` : ""}
+                        </small>
+                        <div className="button-row" style={{ marginTop: "6px" }}>
+                          <Link className="button button-outline" href={`/items/found/${encodeURIComponent(item.id)}`}>View item details</Link>
+                          <Link className="button button-outline" href={`/dashboard/reports/found/${encodeURIComponent(item.id)}/communications`}>Message finder</Link>
+                          {finderUsername && (
+                            <button
+                              type="button"
+                              className="button button-outline"
+                              disabled={friendNote === "sending"}
+                              onClick={() => void addFinderAsFriend(finderUsername)}
+                            >
+                              {friendNote && friendNote !== "sending" ? friendNote : friendNote === "sending" ? "Sending..." : "Add Friend"}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+              {shownAwaiting.map((req) => (
+                <article className="dashboard-claim-card" key={`awaiting-${req.id}`}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
+                    <strong>{req.foundItem.title}</strong>
+                    <span className="status-chip">Awaiting handover</span>
+                  </div>
+                  <span>{req.foundItem.category.name} · Found at {req.foundItem.location}</span>
+                  <small>
+                    Finder: {req.finder.name}{req.finder.username ? ` (@${req.finder.username})` : ""}
+                    {req.custodyLocationSnapshot ? ` · Collection location: ${req.custodyLocationSnapshot}` : ""}
+                  </small>
+                  <div className="button-row" style={{ marginTop: "6px" }}>
+                    <Link className="button button-outline" href={`/items/found/${encodeURIComponent(req.foundItem.id)}`}>View item details</Link>
+                    <Link className="button button-outline" href={`/dashboard/reports/found/${encodeURIComponent(req.foundItem.id)}/communications`}>Message finder</Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+          );
+        })()}
+      </div>
 
       <h3>Claims for items in your custody</h3>
       {loading ? null : claims.length ? claims.map((claim) => (

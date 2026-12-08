@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     }
     if (result.kind === "missing") return Response.json({ message: "This found item is no longer available to claim." }, { status: 404 });
     if (result.kind === "owner") return Response.json({ message: "You cannot claim your own found report." }, { status: 403 });
-    if (result.kind === "custodian") return Response.json({ message: "Custodians cannot claim an item assigned to their custody." }, { status: 403 });
+    if (result.kind === "custodian") return Response.json({ message: "Safe-Keepers cannot claim an item assigned to their custody." }, { status: 403 });
     if (result.kind === "duplicate") return Response.json({ message: `You already sent a claim request for this item (${result.status.toLowerCase()}).` }, { status: 409 });
     return Response.json({ ok: true, claim: result.claim }, { status: 201 });
   } catch (error) {

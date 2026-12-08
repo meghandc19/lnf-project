@@ -51,7 +51,6 @@ type MockState = {
   finder: {
     name: string;
     username: string | null;
-    phoneNumber: string | null;
   };
   notifications: Array<{ userId: string; foundItemId: string; itemTitle: string }>;
   auditLogs: Array<{ custodianId: string; handoverId: string; foundItemId: string; verifiedByCredential: boolean }>;
@@ -98,7 +97,6 @@ function createMockHarness(overrides?: { expiresAt?: Date; stewardId?: string })
     finder: {
       name: "Aarav Sharma",
       username: "aarav",
-      phoneNumber: "+919876543210",
     },
     notifications: [],
     auditLogs: [],
@@ -201,7 +199,8 @@ test("valid QR verification shows details without transferring custody, and conf
   assert.equal(resolved.ok, true);
   if (resolved.ok) {
     assert.equal(resolved.handover.foundItem.title, "Black Wallet");
-    assert.equal(resolved.handover.finder.phoneNumber, "+919876543210");
+    assert.equal(resolved.handover.finder.name, "Aarav Sharma");
+    assert.equal("phoneNumber" in resolved.handover.finder, false);
     assert.equal(resolved.handover.custodyLocation, "Central Library Desk");
   }
   assert.equal(state.foundItem.custodianId, null, "verify step must not transfer custody");

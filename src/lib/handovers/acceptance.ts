@@ -22,7 +22,6 @@ export type HandoverResolveDetails = {
   finder: {
     name: string;
     username: string | null;
-    phoneNumber: string | null;
   };
 };
 

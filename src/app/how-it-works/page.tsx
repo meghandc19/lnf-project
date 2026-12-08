@@ -8,7 +8,7 @@ const steps = [
   { number: "02", icon: "🔎", title: "Search approved reports", text: "Filter public reports by lost or found, category, words, place, and date. Private ownership details never appear in search." },
   { number: "03", icon: "✨", title: "Save an item to watch", text: "Add something you own to your private inventory. When a new found report looks similar, REVOK can send you a potential-match notification." },
   { number: "04", icon: "💬", title: "Claim and talk privately", text: "Send a claim with details that help show the item is yours. The finder can review it and discuss the return in the private REVOK conversation." },
-  { number: "05", icon: "🤝", title: "Choose a safe handover", text: "After a claim is approved, arrange the return. The finder confirms it with the one-time recovery code. A finder can also request a REVOK Steward to take custody." },
+  { number: "05", icon: "🤝", title: "Choose a safe handover", text: "After a claim is approved, arrange the return. The finder confirms it with the one-time recovery code. A finder can also request a REVOK Safe-Keeper to take custody." },
   { number: "06", icon: "🛡️", title: "Keep the community safe", text: "Keep personal contact details and sensitive information out of public reports. Report a concern from a claim conversation; the REVOK team reviews reports and can restrict unsafe accounts." },
 ];
 

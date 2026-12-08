@@ -11,13 +11,14 @@ import styles from "../AdminPages.module.css";
 
 const submitterSelection = { id: true, name: true, username: true, image: true, phoneNumber: true, role: true, status: true, emailVerified: true, phoneNumberVerified: true } as const;
 
-export default async function AdminReportsPage({ searchParams }: { searchParams?: Promise<{ type?: string; mode?: string; q?: string }> }) {
+export default async function AdminReportsPage({ searchParams }: { searchParams?: Promise<{ type?: string; mode?: string; q?: string; userId?: string }> }) {
   const admin = await requireAdmin();
   const query = await searchParams;
   const typeFilter = query?.type === "LOST" || query?.type === "FOUND" ? query.type : "ALL";
   const mode = query?.mode === "all" ? "all" : "pending";
   const searchTerm = typeFilter === "LOST" || typeFilter === "FOUND" ? query?.q?.trim().slice(0, 100) ?? "" : "";
-  const reportWhere = { deletedAt: null, ...(mode === "pending" ? { moderation: { in: ["PENDING", "FLAGGED"] as ("PENDING" | "FLAGGED")[] } } : {}) };
+  const filterUserId = query?.userId?.trim() || "";
+  const reportWhere = { deletedAt: null, ...(filterUserId ? { userId: filterUserId } : {}), ...(mode === "pending" ? { moderation: { in: ["PENDING", "FLAGGED"] as ("PENDING" | "FLAGGED")[] } } : {}) };
   const [lost, found] = await Promise.all([
     typeFilter !== "FOUND" ? prisma.lostItem.findMany({ where: { ...reportWhere, ...(searchTerm ? { title: { contains: searchTerm, mode: "insensitive" as const } } : {}) }, orderBy: { createdAt: mode === "pending" ? "asc" : "desc" }, take: 500, select: { id: true, title: true, description: true, location: true, lostAt: true, createdAt: true, brand: true, color: true, identifyingMarks: true, moderation: true, category: { select: { name: true } }, images: { select: { id: true, url: true } }, user: { select: submitterSelection } } }) : Promise.resolve([]),
     typeFilter !== "LOST" ? prisma.foundItem.findMany({ where: { ...reportWhere, ...(typeFilter === "FOUND" && searchTerm ? { title: { contains: searchTerm, mode: "insensitive" as const } } : {}) }, orderBy: { createdAt: mode === "pending" ? "asc" : "desc" }, take: 500, select: { id: true, title: true, description: true, location: true, foundAt: true, createdAt: true, brand: true, color: true, identifyingMarks: true, moderation: true, category: { select: { name: true } }, images: { select: { id: true, url: true } }, user: { select: submitterSelection } } }) : Promise.resolve([]),
@@ -28,7 +29,7 @@ export default async function AdminReportsPage({ searchParams }: { searchParams?
     <Link className="button button-outline" href="/admin">← Admin overview</Link>
     <p className="eyebrow">Server-protected item management</p>
     <h1 className="page-title">{mode === "pending" ? "Item reports to review" : "All item reports"}{typeFilter !== "ALL" ? ` · ${typeFilter === "LOST" ? "Lost" : "Found"}` : ""}</h1>
-    <p className="page-intro">Review each report and its submitter. Approvals and rejections are recorded and can be undone for 10 minutes.</p>
+    <p className="page-intro">Review each report and its submitter. Approvals and rejections are recorded and can be undone for 10 minutes.{filterUserId ? <> Filtered by selected user. <Link className="text-link" href={`/admin/reports?type=${typeFilter}&mode=${mode}`}>Clear user filter</Link></> : null}</p>
     {typeFilter === "LOST" || typeFilter === "FOUND" ? <>
       <nav className="admin-tools-nav" aria-label={`${typeFilter === "LOST" ? "Lost" : "Found"} report review`}><Link href={`/admin/reports?type=${typeFilter}&mode=pending${searchTerm ? `&q=${encodeURIComponent(searchTerm)}` : ""}`}>Needs review</Link>{mode === "pending" && <Link href={`/admin/reports?type=${typeFilter}&mode=all${searchTerm ? `&q=${encodeURIComponent(searchTerm)}` : ""}`}>Back to {typeFilter === "LOST" ? "lost" : "found"} reports</Link>}</nav>
       <form className="admin-report-search" action="/admin/reports" method="get"><input type="hidden" name="type" value={typeFilter} /><input type="hidden" name="mode" value={mode} /><label htmlFor={`${typeFilter.toLowerCase()}-report-search`}>Search {typeFilter === "LOST" ? "lost" : "found"} reports by title</label><div><input id={`${typeFilter.toLowerCase()}-report-search`} name="q" type="search" defaultValue={searchTerm} maxLength={100} placeholder="Search a title, for example JBL" /><button className="button button-primary" type="submit">Search</button></div></form>

@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     }
     const user = await requirePhoneVerified();
     if (user.role !== "REVOK_STEWARD") {
-      return Response.json({ message: "Custodian access is required." }, { status: 403 });
+      return Response.json({ message: "Safe-Keeper access is required." }, { status: 403 });
     }
 
     const limit = checkRateLimit(hashRateLimitKey("handover-resolve", user.id), 20, 15 * 60 * 1000);
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
           images: { take: 1, select: { url: true } },
         },
       },
-      finder: { select: { name: true, username: true, phoneNumber: true } },
+      finder: { select: { name: true, username: true } },
     } as const;
 
     const store = {

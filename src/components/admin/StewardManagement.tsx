@@ -46,14 +46,14 @@ export default function StewardManagement() {
   async function saveCustodian(user: User, assign: boolean) {
     const location = (locations[user.id] ?? "").trim();
     if (assign && location.length < 2) {
-      setMessage("Enter an assigned custody location (e.g. Central Library, CSE Department Office) before assigning.");
+      setMessage("Enter an assigned collection location (e.g. Central Library, CSE Department Office) before assigning.");
       return;
     }
     const actionLabel = !assign
-      ? `Revoke Custodian role from ${user.name}?`
+      ? `Remove Safe-Keeper role from ${user.name}?`
       : user.role === "REVOK_STEWARD"
-        ? `Update custody location for ${user.name} to "${location}"?`
-        : `Assign Custodian role to ${user.name} at "${location}"?`;
+        ? `Update collection location for ${user.name} to "${location}"?`
+        : `Assign Safe-Keeper role to ${user.name} at "${location}"?`;
     if (!window.confirm(actionLabel)) return;
 
     setBusy(user.id);
@@ -73,13 +73,13 @@ export default function StewardManagement() {
       await load();
       setMessage(
         !assign
-          ? "Custodian access revoked."
+          ? "Safe-Keeper access removed."
           : user.role === "REVOK_STEWARD"
-            ? "Custody location updated."
-            : "Custodian access assigned.",
+            ? "Collection location updated."
+            : "Safe-Keeper access assigned.",
       );
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not update Custodian access.");
+      setMessage(error instanceof Error ? error.message : "Could not update Safe-Keeper access.");
     } finally {
       setBusy("");
     }
@@ -93,9 +93,9 @@ export default function StewardManagement() {
     <section className="admin-steward-section">
       <div className="admin-section-heading">
         <div>
-          <p className="eyebrow">Custody network</p>
-          <h2>Custodian Management</h2>
-          <p>Assign REVOK Custodian custody access and physical collection locations to active user accounts.</p>
+          <p className="eyebrow">Safe-Keeper network</p>
+          <h2>Safe-Keeper Management</h2>
+          <p>Assign REVOK Safe-Keeper access and physical collection locations to active user accounts.</p>
         </div>
       </div>
       <label>
@@ -114,11 +114,11 @@ export default function StewardManagement() {
                   {user.custodyLocation ? ` · ${user.custodyLocation}` : ""}
                 </span>
               </div>
-              <span className="status-chip">{isCustodian ? "Custodian" : "User"}</span>
+              <span className="status-chip">{isCustodian ? "Safe-Keeper" : "User"}</span>
               <input
                 type="text"
-                aria-label={`Custody location for ${user.name}`}
-                placeholder="e.g. Central Library, Main Reception"
+                aria-label={`Collection location for ${user.name}`}
+                placeholder="e.g. Central Library, CSE Department Office"
                 value={locations[user.id] ?? ""}
                 onChange={(event) => setLocations((prev) => ({ ...prev, [user.id]: event.target.value }))}
                 maxLength={180}
@@ -132,7 +132,7 @@ export default function StewardManagement() {
                   disabled={busy === user.id || user.status !== "ACTIVE"}
                   onClick={() => void saveCustodian(user, true)}
                 >
-                  {isCustodian ? "Save location" : "Assign Custodian"}
+                  {isCustodian ? "Save location" : "Make Safe-Keeper"}
                 </button>
                 {isCustodian && (
                   <button
@@ -141,7 +141,7 @@ export default function StewardManagement() {
                     disabled={busy === user.id || user.status !== "ACTIVE"}
                     onClick={() => void saveCustodian(user, false)}
                   >
-                    Revoke Custodian
+                    Remove Safe-Keeper
                   </button>
                 )}
               </div>

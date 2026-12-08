@@ -1602,3 +1602,19 @@ body { background: var(--paper); color: var(--ink); font-family: var(--font-body
   .journey-privacy h2 { font-size: 15px; }
   .journey-privacy p { font-size: 12px; }
 }
+
+.admin-users-mobile { display: none; gap: 12px; }
+.admin-user-mobile-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: #fff; box-shadow: var(--shadow); }
+.admin-user-mobile-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.admin-user-mobile-top strong { display: block; color: var(--ink); font-size: 15px; }
+.admin-user-mobile-top span { color: var(--muted); font-size: 13px; }
+.admin-user-mobile-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 13px; }
+.admin-detail-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.admin-inline-modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(16, 45, 35, 0.45); }
+.admin-inline-modal-card { width: min(100%, 460px); display: grid; gap: 12px; padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: #fff; box-shadow: 0 20px 50px rgba(16, 45, 35, 0.22); }
+.admin-inline-modal-card h3 { margin: 0; color: var(--ink); font-size: 18px; }
+.admin-inline-modal-user { margin: 0; color: var(--muted); font-size: 14px; }
+@media (max-width: 760px) {
+  .admin-users-desktop { display: none; }
+  .admin-users-mobile { display: grid; }
+}

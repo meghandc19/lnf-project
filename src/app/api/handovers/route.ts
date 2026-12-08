@@ -60,6 +60,7 @@ export async function GET() {
           select: {
             id: true,
             title: true,
+            description: true,
             location: true,
             status: true,
             custodyStatus: true,
@@ -68,6 +69,7 @@ export async function GET() {
             foundAt: true,
             category: { select: { name: true } },
             images: { take: 1, select: { url: true } },
+            user: { select: { name: true, username: true } },
           },
         }),
         prisma.claim.findMany({
@@ -81,7 +83,7 @@ export async function GET() {
     }
     const stewards = await prisma.user.findMany({
       where: { role: "REVOK_STEWARD", status: "ACTIVE", custodyLocation: { not: null } },
-      select: { id: true, name: true, username: true, custodyLocation: true },
+      select: { id: true, name: true, custodyLocation: true },
       orderBy: { name: "asc" },
     });
     return Response.json({ stewards });
@@ -98,7 +100,7 @@ export async function POST(request: Request) {
     if (!limit.allowed) return rateLimitResponse(limit.retryAfterMs);
 
     const parsed = requestSchema.safeParse(await request.json().catch(() => null));
-    if (!parsed.success) return Response.json({ message: "Select a Custodian." }, { status: 400 });
+    if (!parsed.success) return Response.json({ message: "Select a Safe-Keeper." }, { status: 400 });
     if (parsed.data.stewardId === user.id) {
       return Response.json({ message: "You cannot request a handover to yourself." }, { status: 400 });
     }
@@ -114,7 +116,7 @@ export async function POST(request: Request) {
       }),
     ]);
     if (!item || !steward || !steward.custodyLocation?.trim()) {
-      return Response.json({ message: "Item or Custodian is unavailable." }, { status: 404 });
+      return Response.json({ message: "Item or Safe-Keeper is unavailable." }, { status: 404 });
     }
 
     const activeClaims = await prisma.claim.count({ where: { foundItemId: item.id, status: { in: ["PENDING", "APPROVED"] } } });
@@ -255,7 +257,7 @@ export async function PATCH(request: Request) {
     }
 
     if (user.role !== "REVOK_STEWARD") {
-      return Response.json({ message: "Custodian access is required." }, { status: 403 });
+      return Response.json({ message: "Safe-Keeper access is required." }, { status: 403 });
     }
 
     if (action === "decline") {
@@ -278,7 +280,7 @@ export async function PATCH(request: Request) {
             userId: handover.finderId,
             type: "SYSTEM",
             title: "Handover declined",
-            message: `The Custodian declined custody of “${handover.foundItem.title}”. You can choose another Custodian.`,
+            message: `The Safe-Keeper declined custody of “${handover.foundItem.title}”. You can choose another Safe-Keeper.`,
             foundItemId: handover.foundItem.id,
           },
         });
@@ -355,7 +357,7 @@ export async function PATCH(request: Request) {
                   userId: finderId,
                   type: "SYSTEM",
                   title: "Handover accepted",
-                  message: `The REVOK Custodian confirmed physical receipt of “${itemTitle}”.`,
+                  message: `The REVOK Safe-Keeper confirmed physical receipt of “${itemTitle}”.`,
                   foundItemId,
                 },
               });

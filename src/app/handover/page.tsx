@@ -26,7 +26,7 @@ export default async function HandoverPage() {
       <main className={`dashboard-main page-width ${styles.dashboardPage}`}>
         <div className="dashboard-section-heading" style={{ marginBottom: "18px" }}>
           <div>
-            <p className="eyebrow">Custodian desk</p>
+            <p className="eyebrow">Safe-Keeper desk</p>
             <h1 className="page-title">Accept Handover</h1>
             <p>
               Verify the finder&apos;s QR code or 4-digit backup code and inspect the item before confirming physical receipt.

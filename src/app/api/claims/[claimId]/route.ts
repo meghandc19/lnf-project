@@ -24,7 +24,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ cl
     if (!visibleParticipant && !custodian) return Response.json({ message: "Conversation not found." }, { status: 404 });
     const action = parsed.data.action;
     if (action === "withdraw" && claim.userId !== user.id) return Response.json({ message: "Only the claimant can withdraw this request." }, { status: 403 });
-    if (action !== "withdraw" && !finder && !custodian) return Response.json({ message: "Only the finder or current custodian can decide this claim." }, { status: 403 });
+    if (action !== "withdraw" && !finder && !custodian) return Response.json({ message: "Only the finder or current Safe-Keeper can decide this claim." }, { status: 403 });
     if (action === "withdraw") {
       const changed = await prisma.claim.updateMany({ where: { id: claimId, userId: user.id, status: { in: ["PENDING", "APPROVED"] } }, data: { status: "CANCELLED", recoveryCodeHash: null, recoveryCodeCiphertext: null, recoveryCodeIv: null, recoveryCodeTag: null, recoveryCodeExpiresAt: null } });
       if (!changed.count) return Response.json({ message: "This claim has already been resolved." }, { status: 409 });

@@ -30,10 +30,10 @@ export async function PATCH(request: Request) {
     if (!isSameOriginRequest(request)) return Response.json({ message: "This request is not allowed." }, { status: 403 });
     const actor = await requireAdmin();
     const parsed = schema.safeParse(await request.json().catch(() => null));
-    if (!parsed.success) return Response.json({ message: "Choose an eligible user and enter a valid custody location (2–180 characters)." }, { status: 400 });
+    if (!parsed.success) return Response.json({ message: "Choose an eligible user and enter a valid collection location (2–180 characters)." }, { status: 400 });
 
     if (parsed.data.assign && !parsed.data.custodyLocation?.trim()) {
-      return Response.json({ message: "An assigned custody location is required (e.g. Central Library, CSE Department Office)." }, { status: 400 });
+      return Response.json({ message: "An assigned collection location is required (e.g. Central Library, CSE Department Office)." }, { status: 400 });
     }
 
     const target = await prisma.user.findUnique({
@@ -41,7 +41,7 @@ export async function PATCH(request: Request) {
       select: { id: true, role: true, status: true, custodyLocation: true },
     });
     if (!target || target.status !== "ACTIVE" || !["USER", "REVOK_STEWARD"].includes(target.role)) {
-      return Response.json({ message: "Only active standard users can be assigned or updated as Custodians." }, { status: 409 });
+      return Response.json({ message: "Only active standard users can be assigned or updated as Safe-Keepers." }, { status: 409 });
     }
     if (target.id === actor.id) {
       return Response.json({ message: "You cannot change your own role here." }, { status: 409 });
@@ -68,6 +68,12 @@ export async function PATCH(request: Request) {
           },
         });
       } else {
+        const itemsHeld = await tx.foundItem.count({
+          where: { custodianId: target.id, deletedAt: null, custodyStatus: "WITH_STEWARD" },
+        });
+        if (itemsHeld > 0) {
+          throw new Error("CUSTODY_HELD");
+        }
         await tx.user.update({
           where: { id: target.id },
           data: { role: "USER", custodyLocation: null },
@@ -102,6 +108,12 @@ export async function PATCH(request: Request) {
 
     return Response.json({ ok: true });
   } catch (error) {
+    if (error instanceof Error && error.message === "CUSTODY_HELD") {
+      return Response.json(
+        { message: "This Safe-Keeper still has items in physical custody. Resolve or return those items before removing Safe-Keeper access." },
+        { status: 409 },
+      );
+    }
     return handleApiError(error);
   }
 }

@@ -66,14 +66,14 @@ export async function POST(request: Request) {
     let selectedCustodian: { id: string; name: string; username: string | null; custodyLocation: string | null } | null = null;
     if (wantsCustodianHandover) {
       if (parsed.data.stewardId === user.id) {
-        return Response.json({ message: "Choose Keep it with me or select another Custodian." }, { status: 400 });
+        return Response.json({ message: "Choose Keep it with me or select another Safe-Keeper." }, { status: 400 });
       }
       selectedCustodian = await prisma.user.findFirst({
         where: { id: parsed.data.stewardId, role: "REVOK_STEWARD", status: "ACTIVE", custodyLocation: { not: null } },
         select: { id: true, name: true, username: true, custodyLocation: true },
       });
       if (!selectedCustodian || !selectedCustodian.custodyLocation?.trim()) {
-        return Response.json({ message: "The selected Custodian is currently unavailable. Choose another Custodian or keep it with you." }, { status: 404 });
+        return Response.json({ message: "The selected Safe-Keeper is currently unavailable. Choose another Safe-Keeper or keep it with you." }, { status: 404 });
       }
     }
 

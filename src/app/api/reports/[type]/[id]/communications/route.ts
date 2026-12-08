@@ -13,6 +13,22 @@ const messageSchema = z.object({
   clientRequestId: z.string().uuid(),
 }).strict();
 
+async function isAssignedSafeKeeper(type: string, id: string, user: { id: string; role: string }) {
+  if (type !== "found" || user.role !== "REVOK_STEWARD") return false;
+  const match = await prisma.foundItem.findFirst({
+    where: {
+      id,
+      deletedAt: null,
+      OR: [
+        { custodianId: user.id },
+        { handovers: { some: { stewardId: user.id, status: { in: ["PENDING", "ACCEPTED"] } } } },
+      ],
+    },
+    select: { id: true },
+  });
+  return Boolean(match);
+}
+
 async function getReport(type: string, id: string, userId: string, moderator = false) {
   const where = { id, deletedAt: null, ...(moderator ? {} : { OR: [{ status: "ACTIVE" as const, moderation: "APPROVED" as const }, { userId }] }) };
   return type === "lost"
@@ -27,6 +43,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ type
     const user = await requireCanBrowse();
     const { type, id } = await params;
     const moderator = user.role === "ADMIN" || user.role === "SUPER_ADMIN" || user.role === "REVOK_STEWARD";
+    const assignedKeeper = await isAssignedSafeKeeper(type, id, user);
     const query = new URL(request.url);
     const threadId = query.searchParams.get("thread");
     let report = await getReport(type, id, user.id, moderator);
@@ -56,7 +73,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ type
       select: { id: true, kind: true, body: true, location: true, sightingAt: true, createdAt: true, parentMessageId: true, senderId: true, sender: { select: { id: true, name: true, username: true, image: true } } },
     });
     const filtered = threadId && !isOwner && !isModerator ? messages.filter((message) => message.id === threadId || message.parentMessageId === threadId) : messages;
-    return Response.json({ report: { id: report.id, type: type.toUpperCase(), title: report.title }, isOwner, isModerator, canReply: user.status === "ACTIVE" && (isOwner || (!isModerator && Boolean(threadId))), messages: filtered }, { headers: { "Cache-Control": "private, no-store" } });
+    return Response.json({ report: { id: report.id, type: type.toUpperCase(), title: report.title }, isOwner, isModerator, canReply: user.status === "ACTIVE" && (isOwner || assignedKeeper || (!isModerator && Boolean(threadId))), messages: filtered }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return handleApiError(error); }
 }
 
@@ -71,7 +88,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ typ
     const parsed = messageSchema.safeParse(await request.json());
     if (!parsed.success) return Response.json({ message: "Enter a message of 1 to 2,000 characters." }, { status: 400 });
     const input = parsed.data;
-    const report = await getReport(type, id, user.id);
+    const assignedKeeper = await isAssignedSafeKeeper(type, id, user);
+    const report = await getReport(type, id, user.id, assignedKeeper);
     if (!report) return Response.json({ message: "Report not found." }, { status: 404 });
     const retry = await prisma.reportMessage.findUnique({ where: { clientRequestId: input.clientRequestId }, select: { id: true, senderId: true } });
     if (retry) return retry.senderId === user.id ? Response.json({ ok: true, id: retry.id }) : Response.json({ message: "Message request is invalid." }, { status: 409 });

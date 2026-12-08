@@ -47,7 +47,12 @@ export default function ReportSubmitterControls({ user, actorRole }: { user: Sub
       REMOVE_STEWARD: "remove the Steward role from",
     };
     const subject = action === "USER" ? `remove Admin access from ${user.name}` : `${labels[action]} ${user.name}`;
-    if (!window.confirm(`Are you sure you want to ${subject}?`)) return;
+    let custodyLocation: string | undefined;
+    if (action === "STEWARD") {
+      const entered = window.prompt(`Enter collection location for ${user.name} (e.g. Central Library, CSE Department Office):`);
+      if (!entered || entered.trim().length < 2) return;
+      custodyLocation = entered.trim();
+    } else if (!window.confirm(`Are you sure you want to ${subject}?`)) return;
     if (action === "DELETE" && window.prompt("Type DELETE ACCOUNT to confirm permanent removal.") !== "DELETE ACCOUNT") return;
 
     setBusy(true);
@@ -58,7 +63,7 @@ export default function ReportSubmitterControls({ user, actorRole }: { user: Sub
       const response = await fetch(isStewardChange ? "/api/admin/stewards" : isRoleChange ? `/api/admin/users/${encodeURIComponent(user.id)}/role` : `/api/admin/users/${encodeURIComponent(user.id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(isStewardChange ? { userId: user.id, assign: action === "STEWARD" } : isRoleChange ? { role: action } : { action, reason: "Action taken from the report review queue." }),
+        body: JSON.stringify(isStewardChange ? { userId: user.id, assign: action === "STEWARD", ...(custodyLocation ? { custodyLocation } : {}) } : isRoleChange ? { role: action } : { action, reason: "Action taken from the report review queue." }),
       });
       const result = await response.json();
       if (!response.ok) {
@@ -102,7 +107,7 @@ export default function ReportSubmitterControls({ user, actorRole }: { user: Sub
           <span>{user.username ? `@${user.username}` : "Username not set"}</span>
           <span>Phone: {user.phoneNumber ?? "Not provided"}</span>
         </div>
-        <span className="admin-report-submitter-role">{user.role.replaceAll("_", " ")}</span>
+        <span className="admin-report-submitter-role">{user.role === "REVOK_STEWARD" ? "Safe-Keeper" : user.role.replaceAll("_", " ")}</span>
       </div>
       {open && (
         <div className="admin-report-submitter-actions">
@@ -114,8 +119,8 @@ export default function ReportSubmitterControls({ user, actorRole }: { user: Sub
               {user.status === "ACTIVE" && <button className="button button-outline" type="button" disabled={busy} onClick={() => void updateAccount("RESTRICT")}>Restrict account</button>}
               {(user.status === "BANNED" || user.status === "RESTRICTED") && <button className="button button-outline" type="button" disabled={busy} onClick={() => void updateAccount("RESTORE")}>Restore account</button>}
               <button className="button button-danger" type="button" disabled={busy} onClick={() => void updateAccount("DELETE")}>Delete account</button>
-              {user.status === "ACTIVE" && user.role === "USER" && <button className="button button-outline" type="button" disabled={busy} onClick={() => void updateAccount("STEWARD")}>Make Steward</button>}
-              {user.status === "ACTIVE" && user.role === "REVOK_STEWARD" && <button className="button button-outline" type="button" disabled={busy} onClick={() => void updateAccount("REMOVE_STEWARD")}>Remove Steward</button>}
+              {user.status === "ACTIVE" && user.role === "USER" && <button className="button button-outline" type="button" disabled={busy} onClick={() => void updateAccount("STEWARD")}>Make Safe-Keeper</button>}
+              {user.status === "ACTIVE" && user.role === "REVOK_STEWARD" && <button className="button button-outline" type="button" disabled={busy} onClick={() => void updateAccount("REMOVE_STEWARD")}>Remove Safe-Keeper</button>}
               {canPromote && <button className="button button-primary" type="button" disabled={busy} onClick={() => void updateAccount("ADMIN")}>Make admin</button>}
               {actorRole === "SUPER_ADMIN" && user.role === "ADMIN" && <button className="button button-outline" type="button" disabled={busy} onClick={() => void updateAccount("USER")}>Remove admin</button>}
             </div>
