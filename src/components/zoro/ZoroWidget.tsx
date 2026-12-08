@@ -2,8 +2,14 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { ZoroReportDraft, ZoroResponsePayload, ZoroSearchResultItem } from "@/lib/ai/zoro";
+import {
+  formatTextForSpeech,
+  selectBestBrowserVoice,
+  splitIntoSpeechChunks,
+  type VoiceSelectionResult,
+} from "@/lib/ai/speech-utils";
 import { ITEM_CATEGORIES, LOST_ITEM_CATEGORIES } from "@/lib/items/categories";
 
 type ChatEntry = {
@@ -99,25 +105,91 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
   const [listening, setListening] = useState(false);
   const [voiceError, setVoiceError] = useState("");
   const [speakReplies, setSpeakReplies] = useState(false);
+  const [speechState, setSpeechState] = useState<"idle" | "loading" | "speaking">("idle");
+  const [activeVoiceLabel, setActiveVoiceLabel] = useState("");
 
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const feedEndRef = useRef<HTMLDivElement | null>(null);
   const seqRef = useRef(0);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const ttsAbortRef = useRef<AbortController | null>(null);
+  const ttsCacheRef = useRef<Map<string, { url: string; label: string }>>(new Map());
+  const browserVoiceRef = useRef<VoiceSelectionResult<SpeechSynthesisVoice> | null>(null);
+  const speakSessionRef = useRef(0);
 
   function nextMsgId(prefix: string) {
     seqRef.current += 1;
     return `${prefix}-${seqRef.current}`;
   }
 
+  const refreshBrowserVoices = useCallback(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    try {
+      const voices = window.speechSynthesis.getVoices();
+      browserVoiceRef.current = selectBestBrowserVoice(voices);
+    } catch {
+      browserVoiceRef.current = null;
+    }
+  }, []);
+
+  const stopSpeaking = useCallback(() => {
+    speakSessionRef.current += 1;
+    ttsAbortRef.current?.abort();
+    ttsAbortRef.current = null;
+    if (audioRef.current) {
+      try {
+        audioRef.current.pause();
+        audioRef.current.currentTime = 0;
+      } catch {
+        // Ignore audio reset failures.
+      }
+      audioRef.current = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore Web Speech cancel failures.
+      }
+    }
+    setSpeechState("idle");
+    setActiveVoiceLabel("");
+  }, []);
+
   useEffect(() => {
+    refreshBrowserVoices();
+    const synth = typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null;
+    synth?.addEventListener?.("voiceschanged", refreshBrowserVoices);
+    const cache = ttsCacheRef.current;
+
     return () => {
+      synth?.removeEventListener?.("voiceschanged", refreshBrowserVoices);
+      ttsAbortRef.current?.abort();
+      if (audioRef.current) {
+        try {
+          audioRef.current.pause();
+        } catch {
+          // Ignore pause errors.
+        }
+      }
+      if (synth) {
+        try {
+          synth.cancel();
+        } catch {
+          // Ignore cancel errors.
+        }
+      }
+      for (const entry of cache.values()) {
+        URL.revokeObjectURL(entry.url);
+      }
+      cache.clear();
       try {
         recognitionRef.current?.stop();
       } catch {
         // Ignore cleanup stop errors.
       }
     };
-  }, []);
+  }, [refreshBrowserVoices]);
 
   useEffect(() => {
     if (open) {
@@ -138,19 +210,187 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
     }
   }, [activeDraft?.type, activeDraft?.custodyStatus, stewards.length]);
 
-  function speakText(text: string) {
-    if (!speakReplies || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  function speakViaBrowserFallback(cleanText: string, sessionId: number) {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      if (speakSessionRef.current === sessionId) {
+        setSpeechState("idle");
+        setActiveVoiceLabel("");
+      }
+      return;
+    }
+
+    refreshBrowserVoices();
+    const selection = browserVoiceRef.current;
+    const chunks = splitIntoSpeechChunks(cleanText);
+    if (!chunks.length) {
+      if (speakSessionRef.current === sessionId) {
+        setSpeechState("idle");
+        setActiveVoiceLabel("");
+      }
+      return;
+    }
+
     try {
       window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text.slice(0, 320));
-      utterance.lang = "en-IN";
-      window.speechSynthesis.speak(utterance);
+      const chosenVoice = selection?.voice ?? null;
+      const label = chosenVoice
+        ? `${chosenVoice.name}${selection?.quality === "standard-english" ? " (fallback)" : ""}`
+        : "Browser English voice";
+
+      setSpeechState("speaking");
+      setActiveVoiceLabel(label);
+
+      let idx = 0;
+      const speakNextChunk = () => {
+        if (speakSessionRef.current !== sessionId) return;
+        if (idx >= chunks.length) {
+          setSpeechState("idle");
+          setActiveVoiceLabel("");
+          return;
+        }
+        const utterance = new SpeechSynthesisUtterance(chunks[idx]);
+        idx += 1;
+        if (chosenVoice) {
+          utterance.voice = chosenVoice;
+          utterance.lang = chosenVoice.lang || "en-IN";
+        } else {
+          utterance.lang = "en-IN";
+        }
+        // Slightly warm, conversational rhythm without dragging or sounding rushed
+        utterance.rate = selection?.quality.startsWith("natural") ? 1.03 : 1.04;
+        utterance.pitch = selection?.quality === "standard-english" ? 0.96 : 1.0;
+        utterance.volume = 1;
+        utterance.onend = () => {
+          if (speakSessionRef.current !== sessionId) return;
+          if (idx < chunks.length) {
+            setTimeout(speakNextChunk, 95);
+          } else {
+            setSpeechState("idle");
+            setActiveVoiceLabel("");
+          }
+        };
+        utterance.onerror = () => {
+          if (speakSessionRef.current === sessionId) {
+            setSpeechState("idle");
+            setActiveVoiceLabel("");
+          }
+        };
+        window.speechSynthesis.speak(utterance);
+      };
+
+      speakNextChunk();
     } catch {
-      // Browser TTS is optional.
+      if (speakSessionRef.current === sessionId) {
+        setSpeechState("idle");
+        setActiveVoiceLabel("");
+      }
+    }
+  }
+
+  async function playAudioBlobUrl(url: string, label: string, cleanText: string, sessionId: number) {
+    if (speakSessionRef.current !== sessionId) return;
+    try {
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      setSpeechState("speaking");
+      setActiveVoiceLabel(label);
+      audio.onended = () => {
+        if (speakSessionRef.current === sessionId) {
+          audioRef.current = null;
+          setSpeechState("idle");
+          setActiveVoiceLabel("");
+        }
+      };
+      audio.onerror = () => {
+        audioRef.current = null;
+        if (speakSessionRef.current === sessionId) {
+          speakViaBrowserFallback(cleanText, sessionId);
+        }
+      };
+      await audio.play();
+    } catch {
+      audioRef.current = null;
+      if (speakSessionRef.current === sessionId) {
+        speakViaBrowserFallback(cleanText, sessionId);
+      }
+    }
+  }
+
+  async function speakText(rawText: string) {
+    if (!speakReplies || typeof window === "undefined") return;
+    const cleanText = formatTextForSpeech(rawText, 240);
+    if (!cleanText) return;
+
+    stopSpeaking();
+    const sessionId = speakSessionRef.current;
+
+    refreshBrowserVoices();
+    const browserSelection = browserVoiceRef.current;
+
+    // Use native device voice immediately only when a genuine natural Indian-English male voice exists.
+    if (browserSelection?.isNaturalIndianMale && browserSelection.voice) {
+      speakViaBrowserFallback(cleanText, sessionId);
+      return;
+    }
+
+    const cached = ttsCacheRef.current.get(cleanText);
+    if (cached) {
+      await playAudioBlobUrl(cached.url, cached.label, cleanText, sessionId);
+      return;
+    }
+
+    const controller = new AbortController();
+    ttsAbortRef.current = controller;
+    setSpeechState("loading");
+    setActiveVoiceLabel("Preparing natural voice…");
+
+    try {
+      const response = await fetch("/api/zoro/speak", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: cleanText }),
+        signal: controller.signal,
+      });
+      if (speakSessionRef.current !== sessionId) return;
+
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.ok || !data.audioBase64) {
+        speakViaBrowserFallback(cleanText, sessionId);
+        return;
+      }
+
+      const byteString = atob(data.audioBase64);
+      const bytes = new Uint8Array(byteString.length);
+      for (let i = 0; i < byteString.length; i += 1) {
+        bytes[i] = byteString.charCodeAt(i);
+      }
+      const blob = new Blob([bytes], { type: data.mimeType || "audio/wav" });
+      const objectUrl = URL.createObjectURL(blob);
+
+      if (ttsCacheRef.current.size >= 12) {
+        const oldestKey = ttsCacheRef.current.keys().next().value;
+        if (oldestKey) {
+          const old = ttsCacheRef.current.get(oldestKey);
+          if (old) URL.revokeObjectURL(old.url);
+          ttsCacheRef.current.delete(oldestKey);
+        }
+      }
+      const label = data.voiceLabel || "Gemini Natural Male (Orus · en-IN)";
+      ttsCacheRef.current.set(cleanText, { url: objectUrl, label });
+      await playAudioBlobUrl(objectUrl, label, cleanText, sessionId);
+    } catch {
+      if (speakSessionRef.current === sessionId) {
+        speakViaBrowserFallback(cleanText, sessionId);
+      }
+    } finally {
+      if (ttsAbortRef.current === controller) {
+        ttsAbortRef.current = null;
+      }
     }
   }
 
   function toggleVoiceRecording() {
+    stopSpeaking();
     setVoiceError("");
     if (listening) {
       try {
@@ -209,6 +449,8 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
   async function sendMessage(textOverride?: string) {
     const text = (textOverride ?? input).trim();
     if (!text || sending) return;
+
+    stopSpeaking();
 
     if (listening) {
       try {
@@ -282,7 +524,7 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
       if (payload.reportDraft !== undefined) {
         setActiveDraft(payload.reportDraft);
       }
-      speakText(zoroReplyText);
+      void speakText(zoroReplyText);
     } catch {
       setMessages((prev) => [
         ...prev,
@@ -404,11 +646,25 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
   }
 
   function resetChat() {
+    stopSpeaking();
     setMessages((prev) => prev.slice(0, 1));
     setActiveDraft(null);
     setDraftImages([]);
     setDraftError("");
     setVoiceError("");
+  }
+
+  function handleClose() {
+    stopSpeaking();
+    if (listening) {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // Ignore stop errors.
+      }
+      setListening(false);
+    }
+    onClose();
   }
 
   if (!open) return null;
@@ -435,12 +691,27 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
           </div>
         </div>
         <div className="zoro-panel-header-actions">
+          {speechState !== "idle" && (
+            <button
+              type="button"
+              className="zoro-stop-speech-btn"
+              onClick={stopSpeaking}
+              aria-label="Stop ZORO speaking"
+              title="Stop current speech"
+            >
+              Stop
+            </button>
+          )}
           <button
             type="button"
             className={`zoro-icon-btn${speakReplies ? " is-active" : ""}`}
-            onClick={() => setSpeakReplies((prev) => !prev)}
-            title={speakReplies ? "Voice replies on" : "Voice replies off"}
-            aria-label={speakReplies ? "Turn voice replies off" : "Turn voice replies on"}
+            onClick={() => {
+              const next = !speakReplies;
+              if (!next) stopSpeaking();
+              setSpeakReplies(next);
+            }}
+            title={speakReplies ? "Mute ZORO voice replies" : "Unmute ZORO voice replies"}
+            aria-label={speakReplies ? "Mute ZORO voice replies" : "Unmute ZORO voice replies"}
           >
             {speakReplies ? "🔊" : "🔇"}
           </button>
@@ -456,7 +727,7 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
           <button
             type="button"
             className="zoro-icon-btn zoro-close-btn"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Close ZORO assistant"
           >
             ✕
@@ -731,6 +1002,16 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
         <div ref={feedEndRef} />
       </div>
 
+      {speechState !== "idle" && (
+        <div className="zoro-speech-bar" role="status">
+          <span>
+            {speechState === "loading" ? "Connecting natural voice…" : `Speaking · ${activeVoiceLabel || "ZORO"}`}
+          </span>
+          <button type="button" onClick={stopSpeaking}>
+            Stop voice
+          </button>
+        </div>
+      )}
       {voiceError && (
         <p className="zoro-voice-status" role="status">
           {voiceError}

@@ -206,3 +206,48 @@ test("Deterministic message analyzer flags scam, external URLs, and spam while a
   assert.ok(scamLink.categories.includes("SCAM"));
   assert.ok(scamLink.warnings.length >= 2);
 });
+
+import {
+  formatTextForSpeech,
+  selectBestBrowserVoice,
+  splitIntoSpeechChunks,
+} from "./speech-utils.ts";
+
+test("selectBestBrowserVoice dynamically picks natural Indian male voices and filters female/robotic voices", () => {
+  const windowsChromeVoices = [
+    { name: "Microsoft David - English (United States)", lang: "en-US", localService: true },
+    { name: "Microsoft Zira - English (United States)", lang: "en-US", localService: true },
+  ];
+  const winChromePick = selectBestBrowserVoice(windowsChromeVoices);
+  assert.equal(winChromePick.voice?.name, "Microsoft David - English (United States)");
+  assert.equal(winChromePick.isNaturalIndianMale, false);
+  assert.equal(winChromePick.quality, "standard-english");
+
+  const edgeVoices = [
+    { name: "Microsoft Zira - English (United States)", lang: "en-US", localService: true },
+    { name: "Microsoft Neerja Online (Natural) - English (India)", lang: "en-IN", localService: false },
+    { name: "Microsoft Prabhat Online (Natural) - English (India)", lang: "en-IN", localService: false },
+  ];
+  const edgePick = selectBestBrowserVoice(edgeVoices);
+  assert.equal(edgePick.voice?.name, "Microsoft Prabhat Online (Natural) - English (India)");
+  assert.equal(edgePick.isNaturalIndianMale, true);
+  assert.equal(edgePick.quality, "natural-indian");
+
+  const emptyPick = selectBestBrowserVoice([]);
+  assert.equal(emptyPick.voice, null);
+  assert.equal(emptyPick.quality, "none");
+});
+
+test("formatTextForSpeech removes URLs, markdown, and symbols while keeping conversational sentence rhythm", () => {
+  const raw =
+    "**Found!** Check `/items/found/abc123` or https://myrevok.vercel.app/items → Handover ready with `@prabhat` & backup code `4812`.";
+  const cleaned = formatTextForSpeech(raw, 200);
+  assert.equal(cleaned.includes("http"), false);
+  assert.equal(cleaned.includes("/items"), false);
+  assert.equal(cleaned.includes("**"), false);
+  assert.equal(cleaned.includes("→"), false);
+  assert.ok(cleaned.includes("prabhat and backup code 4812"));
+
+  const chunks = splitIntoSpeechChunks("I found a black backpack near Room 503. Want me to open its listing?");
+  assert.equal(chunks.length, 2);
+});

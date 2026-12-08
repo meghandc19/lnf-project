@@ -1963,6 +1963,46 @@ body { background: var(--paper); color: var(--ink); font-family: var(--font-body
   background: var(--mint-light);
   font-weight: 600;
 }
+.zoro-stop-speech-btn {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.zoro-speech-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--mint-light);
+  color: var(--green-deep);
+  font-size: 12px;
+  font-weight: 600;
+}
+.zoro-speech-bar span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zoro-speech-bar button {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border: 1px solid #9dc9ae;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--green-deep);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
 
 .zoro-composer {
   display: flex;
