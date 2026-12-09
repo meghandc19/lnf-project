@@ -60,8 +60,6 @@ export async function synthesizeZoroSpeech(rawText: string): Promise<ZoroTtsResu
     return { ok: false, reason: "empty" };
   }
 
-  const prompt = `Read this line aloud in a warm, friendly, relaxed conversational Indian English male voice with natural pacing and brief natural pauses between sentences. Read only the words below, without adding anything else: "${spokenText}"`;
-
   const models = [GEMINI_TTS_PRIMARY_MODEL, GEMINI_TTS_FALLBACK_MODEL];
 
   for (let i = 0; i < models.length; i += 1) {
@@ -78,7 +76,7 @@ export async function synthesizeZoroSpeech(rawText: string): Promise<ZoroTtsResu
             "x-goog-api-key": apiKey,
           },
           body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            contents: [{ role: "user", parts: [{ text: spokenText }] }],
             generationConfig: {
               responseModalities: ["AUDIO"],
               speechConfig: {

@@ -104,6 +104,7 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
   });
   const [listening, setListening] = useState(false);
   const [voiceError, setVoiceError] = useState("");
+  const [micPermissionHint, setMicPermissionHint] = useState<"none" | "prompt" | "denied" | "service">("none");
   const [speakReplies, setSpeakReplies] = useState(false);
   const [speechState, setSpeechState] = useState<"idle" | "loading" | "speaking">("idle");
   const [activeVoiceLabel, setActiveVoiceLabel] = useState("");
@@ -389,10 +390,43 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
     }
   }
 
-  function toggleVoiceRecording() {
+  async function getMicPermissionState(): Promise<"granted" | "prompt" | "denied" | "unknown"> {
+    if (typeof navigator === "undefined" || !navigator.permissions?.query) return "unknown";
+    try {
+      const status = await navigator.permissions.query({ name: "microphone" as PermissionName });
+      return status.state;
+    } catch {
+      return "unknown";
+    }
+  }
+
+  async function ensureMicrophoneAccess(forcePrompt: boolean): Promise<{ ok: true } | { ok: false; state: "prompt" | "denied" | "service" }> {
+    const perm = await getMicPermissionState();
+    if (perm === "denied" && !forcePrompt) {
+      return { ok: false, state: "denied" };
+    }
+    if ((perm === "prompt" || forcePrompt) && typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((track) => track.stop());
+        return { ok: true };
+      } catch (err) {
+        const errName = err instanceof DOMException ? err.name : "";
+        if (errName === "NotAllowedError" || errName === "PermissionDeniedError") {
+          const after = await getMicPermissionState();
+          return { ok: false, state: after === "prompt" ? "prompt" : "denied" };
+        }
+        return { ok: false, state: "service" };
+      }
+    }
+    return { ok: true };
+  }
+
+  async function startVoiceRecording(forcePrompt = false) {
     stopSpeaking();
     setVoiceError("");
-    if (listening) {
+    setMicPermissionHint("none");
+    if (listening && !forcePrompt) {
       try {
         recognitionRef.current?.stop();
       } catch {
@@ -406,6 +440,19 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
     const SpeechCtor = win.SpeechRecognition || win.webkitSpeechRecognition;
     if (!SpeechCtor) {
       setVoiceError("Voice input is unavailable in this browser. Type your message below.");
+      return;
+    }
+
+    const access = await ensureMicrophoneAccess(forcePrompt);
+    if (!access.ok) {
+      setMicPermissionHint(access.state);
+      if (access.state === "prompt") {
+        setVoiceError("Tap ‘Allow mic once / Allow’ when your browser asks for microphone access.");
+      } else if (access.state === "denied") {
+        setVoiceError("Microphone is blocked in browser settings. Enable Mic (or Allow once) in the address bar and tap Retry mic.");
+      } else {
+        setVoiceError("Could not connect to device microphone right now. Please retry or type below.");
+      }
       return;
     }
 
@@ -424,14 +471,26 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
         const combined = `${basePrefix}${transcriptParts.join(" ").trim()}`.trim();
         setInput(combined.slice(0, 1000));
       };
-      rec.onerror = (event) => {
+      rec.onerror = async (event) => {
         setListening(false);
         if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-          setVoiceError("Microphone permission was denied. Allow mic access in your browser or type your report.");
+          const currentPerm = await getMicPermissionState();
+          if (currentPerm === "granted") {
+            setMicPermissionHint("service");
+            setVoiceError(
+              "Chrome has microphone permission on, but browser voice service could not start. Tap Retry mic or check OS Microphone access.",
+            );
+          } else if (currentPerm === "prompt") {
+            setMicPermissionHint("prompt");
+            setVoiceError("Microphone permission is needed for this session. Tap Allow mic once to enable voice.");
+          } else {
+            setMicPermissionHint("denied");
+            setVoiceError("Microphone is blocked for this site. Allow Mic in the address bar lock icon, then tap Retry mic.");
+          }
         } else if (event.error === "no-speech") {
           setVoiceError("No speech detected. Tap the microphone to try again or type your message.");
         } else {
-          setVoiceError("Voice recognition stopped. You can edit the text or type below.");
+          setVoiceError("Voice recognition stopped. You can edit the text or tap Retry mic.");
         }
       };
       rec.onend = () => {
@@ -442,8 +501,13 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
       setListening(true);
     } catch {
       setListening(false);
-      setVoiceError("Could not start voice recording. Please type your message instead.");
+      setMicPermissionHint("service");
+      setVoiceError("Could not start voice recording right now. Tap Retry mic or type your message.");
     }
+  }
+
+  function toggleVoiceRecording() {
+    void startVoiceRecording(false);
   }
 
   async function sendMessage(textOverride?: string) {
@@ -645,14 +709,27 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
     }
   }
 
-  function resetChat() {
+  const userPromptCount = messages.filter((entry) => entry.role === "user").length;
+  const maxPromptsPerSession = 5;
+  const reachedPromptLimit = userPromptCount >= maxPromptsPerSession && !sending;
+
+  const resetChat = useCallback(() => {
     stopSpeaking();
     setMessages((prev) => prev.slice(0, 1));
     setActiveDraft(null);
     setDraftImages([]);
     setDraftError("");
     setVoiceError("");
-  }
+    setMicPermissionHint("none");
+  }, [stopSpeaking]);
+
+  useEffect(() => {
+    if (!reachedPromptLimit) return;
+    const timer = setTimeout(() => {
+      resetChat();
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, [reachedPromptLimit, resetChat]);
 
   function handleClose() {
     stopSpeaking();
@@ -664,7 +741,14 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
       }
       setListening(false);
     }
+    if (userPromptCount >= maxPromptsPerSession) {
+      resetChat();
+    }
     onClose();
+  }
+
+  function handleNavigateClose() {
+    handleClose();
   }
 
   if (!open) return null;
@@ -687,7 +771,11 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
           </span>
           <div>
             <strong>ZORO</strong>
-            <span>REVOK AI Assistant</span>
+            <span>
+              {userPromptCount > 0
+                ? `${Math.min(userPromptCount, maxPromptsPerSession)}/${maxPromptsPerSession} prompts`
+                : "REVOK AI Assistant"}
+            </span>
           </div>
         </div>
         <div className="zoro-panel-header-actions">
@@ -759,6 +847,7 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
                       key={`${match.type}-${match.id}`}
                       href={`/items/${match.type.toLowerCase()}/${encodeURIComponent(match.id)}`}
                       className="zoro-match-card"
+                      onClick={handleNavigateClose}
                     >
                       {match.imageUrl ? (
                         <Image
@@ -788,7 +877,12 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
               {entry.navigation && entry.navigation.length > 0 && (
                 <div className="zoro-nav-pills">
                   {entry.navigation.map((nav) => (
-                    <Link key={nav.href} href={nav.href} className="zoro-nav-pill">
+                    <Link
+                      key={nav.href}
+                      href={nav.href}
+                      className="zoro-nav-pill"
+                      onClick={handleNavigateClose}
+                    >
                       {nav.label} →
                     </Link>
                   ))}
@@ -798,7 +892,7 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
           </div>
         ))}
 
-        {messages.length <= 2 && !activeDraft && (
+        {messages.length === 1 && !sending && !activeDraft && (
           <div className="zoro-quick-prompts" aria-label="Suggested prompts">
             {QUICK_PROMPTS.map((prompt) => (
               <button
@@ -982,8 +1076,8 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
               <div className="zoro-inline-alert" role="status">
                 <p>{draftError}</p>
                 <div className="zoro-nav-pills">
-                  <Link href="/login" className="zoro-nav-pill">Sign in →</Link>
-                  <Link href="/profile#phone-settings-heading" className="zoro-nav-pill">Verify phone →</Link>
+                  <Link href="/login" className="zoro-nav-pill" onClick={handleNavigateClose}>Sign in →</Link>
+                  <Link href="/profile#phone-settings-heading" className="zoro-nav-pill" onClick={handleNavigateClose}>Verify phone →</Link>
                 </div>
               </div>
             )}
@@ -1012,10 +1106,27 @@ export default function ZoroWidget({ open, onClose }: { open: boolean; onClose: 
           </button>
         </div>
       )}
+      {reachedPromptLimit && (
+        <div className="zoro-speech-bar" role="status">
+          <span>5/5 prompts reached — refreshing chat automatically…</span>
+          <button type="button" onClick={resetChat}>
+            Refresh now
+          </button>
+        </div>
+      )}
       {voiceError && (
-        <p className="zoro-voice-status" role="status">
-          {voiceError}
-        </p>
+        <div className="zoro-voice-status" role="status">
+          <span>{voiceError}</span>
+          {micPermissionHint !== "none" && (
+            <button
+              type="button"
+              className="zoro-voice-retry-btn"
+              onClick={() => void startVoiceRecording(true)}
+            >
+              {micPermissionHint === "prompt" ? "Allow mic once" : "Retry mic"}
+            </button>
+          )}
+        </div>
       )}
       {listening && (
         <p className="zoro-voice-status is-listening" role="status">
