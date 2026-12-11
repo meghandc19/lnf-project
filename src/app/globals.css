@@ -2449,3 +2449,155 @@ body { background: var(--paper); color: var(--ink); font-family: var(--font-body
   color: #7c3807;
   font-size: 13px;
 }
+
+/* ==========================================================================
+   Friend Circle, Activity Badges & Enriched Personal Inventory
+   ========================================================================== */
+
+.friend-person-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.friend-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.friend-search-row input {
+  flex: 1 1 200px;
+}
+.friend-search-card {
+  margin-top: 10px;
+  border-color: #9ec9ae !important;
+  background: var(--mint-light) !important;
+}
+.friend-alert-pref {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  cursor: pointer;
+}
+.friend-alert-pref input {
+  margin-top: 3px;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--green);
+}
+.friend-alert-pref span {
+  display: grid;
+  gap: 2px;
+  font-size: 13.5px;
+}
+.friend-alert-pref small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.friend-circle-item {
+  display: grid;
+  gap: 8px;
+}
+.friend-activity-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.friend-activity-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.friend-activity-badge.is-lost {
+  background: #fff4d6;
+  color: #7c4a03;
+  border: 1px solid #ebd089;
+}
+.friend-activity-badge.is-found {
+  background: #dcf5e6;
+  color: #0b5d33;
+  border: 1px solid #9fd8b5;
+}
+.friend-activity-badge.is-idle {
+  background: var(--paper);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  font-weight: 500;
+}
+.friend-activity-drawer {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+.friend-activity-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--white);
+}
+.friend-activity-link:hover {
+  border-color: var(--green);
+  background: var(--mint-light);
+}
+.friend-activity-link small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.friend-alerts-card {
+  display: grid;
+  gap: 12px;
+}
+.is-unread-alert {
+  border-color: #9dc9ae !important;
+  background: var(--mint-light) !important;
+}
+.notification-popover-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+}
+.inventory-item-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.inventory-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  flex: 0 0 52px;
+}
+.inventory-details-line,
+.inventory-private-id {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.inventory-private-id {
+  color: var(--green-deep);
+  font-weight: 600;
+}

@@ -15,7 +15,21 @@ export default async function ProfilePage() {
     redirect("/login?callbackURL=/profile");
   }
   const [inventory, googleAccount, credentialAccount] = await Promise.all([
-    prisma.inventoryItem.findMany({ where: { userId: user.id }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, brand: true, color: true } }),
+    prisma.inventoryItem.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        name: true,
+        category: true,
+        brand: true,
+        model: true,
+        color: true,
+        details: true,
+        privateIdentifier: true,
+        imageUrl: true,
+      },
+    }),
     prisma.account.findFirst({ where: { userId: user.id, providerId: "google" }, select: { id: true } }),
     prisma.account.findFirst({ where: { userId: user.id, providerId: "credential", password: { not: null } }, select: { id: true } }),
   ]);

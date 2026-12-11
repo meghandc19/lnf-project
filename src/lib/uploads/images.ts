@@ -5,6 +5,7 @@ import { s3Request } from "./s3.ts";
 
 export const IMAGE_LIMITS = {
   profile: 3 * 1024 * 1024,
+  inventory: 3 * 1024 * 1024,
   item: 5 * 1024 * 1024,
   foundItem: 4 * 1024 * 1024,
   lostItem: 3 * 1024 * 1024,
@@ -70,7 +71,7 @@ export async function validateImage(file: File, maxBytes: number) {
   return { bytes, mimeType, extension: format.extension };
 }
 
-export async function storeImage(scope: "profiles" | "items", file: File, maxBytes: number) {
+export async function storeImage(scope: "profiles" | "items" | "inventory", file: File, maxBytes: number) {
   const { bytes, mimeType, extension } = await validateImage(file, maxBytes);
   const filename = `${randomUUID()}${extension}`;
   const driver = storageDriver();
@@ -81,11 +82,11 @@ export async function storeImage(scope: "profiles" | "items", file: File, maxByt
   }
   const directory = scope === "profiles"
     ? path.join(process.cwd(), "public", "uploads", "profiles")
-    : path.join(process.cwd(), ".data", "uploads", "items");
+    : path.join(process.cwd(), ".data", "uploads", scope);
   await mkdir(directory, { recursive: true });
   await writeFile(path.join(/*turbopackIgnore: true*/ directory, filename), bytes, { flag: "wx" });
   return {
-    url: scope === "profiles" ? `/uploads/profiles/${filename}` : `/api/uploads/items/${filename}`,
+    url: scope === "profiles" ? `/uploads/profiles/${filename}` : `/api/uploads/${scope}/${filename}`,
     storageKey,
     mimeType,
     sizeBytes: bytes.byteLength,
@@ -93,7 +94,7 @@ export async function storeImage(scope: "profiles" | "items", file: File, maxByt
 }
 
 export async function removeStoredImage(storageKey: string) {
-  if (!/^(profiles|items)\/[a-f0-9-]+\.(jpg|png|webp|gif|bmp|avif|heic|heif)$/i.test(storageKey)) return;
+  if (!/^(profiles|items|inventory)\/[a-f0-9-]+\.(jpg|png|webp|gif|bmp|avif|heic|heif)$/i.test(storageKey)) return;
   const [scope, filename] = storageKey.split("/");
   if (storageDriver() === "s3") {
     await s3Request("DELETE", storageKey);
@@ -101,7 +102,7 @@ export async function removeStoredImage(storageKey: string) {
   }
   const filePath = scope === "profiles"
     ? path.join(process.cwd(), "public", "uploads", "profiles", filename)
-    : path.join(process.cwd(), ".data", "uploads", "items", filename);
+    : path.join(process.cwd(), ".data", "uploads", scope, filename);
   try {
     await unlink(filePath);
   } catch (error) {
@@ -110,13 +111,13 @@ export async function removeStoredImage(storageKey: string) {
 }
 
 export async function readStoredImage(storageKey: string) {
-  if (!/^(profiles|items)\/[a-f0-9-]+\.(jpg|png|webp|gif|bmp|avif|heic|heif)$/i.test(storageKey)) throw new Error("Invalid image key.");
+  if (!/^(profiles|items|inventory)\/[a-f0-9-]+\.(jpg|png|webp|gif|bmp|avif|heic|heif)$/i.test(storageKey)) throw new Error("Invalid image key.");
   if (storageDriver() === "s3") {
     return await s3Request("GET", storageKey);
   }
   const [scope, filename] = storageKey.split("/");
   const filePath = scope === "profiles"
     ? path.join(process.cwd(), "public", "uploads", "profiles", filename)
-    : path.join(process.cwd(), ".data", "uploads", "items", filename);
+    : path.join(process.cwd(), ".data", "uploads", scope, filename);
   return new Uint8Array(await readFile(filePath));
 }

@@ -21,13 +21,15 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
   const view = (await searchParams)?.view;
   const showKind = view === "lost" || view === "found" ? view.toUpperCase() : null;
   const participant = { is: { participants: { some: { userId: user.id, deletedAt: null } } } };
-  const [lostCount, foundCount, sentClaims, receivedClaims, sentHints, recommendedMatches] = await Promise.all([
+  const [lostCount, foundCount, sentClaims, receivedClaims, sentHints, recommendedMatches, friendsCount, pendingFriendRequests] = await Promise.all([
     prisma.lostItem.count({ where: { userId: user.id, deletedAt: null } }),
     prisma.foundItem.count({ where: { userId: user.id, deletedAt: null } }),
     prisma.claim.count({ where: { userId: user.id, foundItemId: { not: null }, foundItem: { userId: { not: user.id } }, conversation: participant } }),
     prisma.claim.count({ where: { foundItem: { userId: user.id }, userId: { not: user.id }, conversation: participant } }),
     prisma.reportMessage.findMany({ where: { senderId: user.id, parentMessageId: null, kind: "HINT" }, orderBy: { createdAt: "desc" }, take: 50, include: { sender: { select: { name: true } }, replies: { orderBy: { createdAt: "asc" }, take: 100, include: { sender: { select: { name: true } } } }, lostItem: { select: { id: true, title: true, deletedAt: true } }, foundItem: { select: { id: true, title: true, deletedAt: true } } } }),
     getRecommendedMatchesForUser(user.id).catch(() => []),
+    prisma.friendship.count({ where: { status: "ACCEPTED", OR: [{ requesterId: user.id }, { recipientId: user.id }] } }),
+    prisma.friendship.count({ where: { recipientId: user.id, status: "PENDING" } }),
   ]);
   const [lostRows, foundRows] = await Promise.all([
     showKind === "LOST"
@@ -110,11 +112,14 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
       <Link href="/dashboard?view=lost" aria-label={`${lostCount} lost reports`}><span>Lost Reports</span><strong>{lostCount}</strong><small>View lost →</small></Link>
       <Link href="/dashboard?view=found" aria-label={`${foundCount} found reports`}><span>Found Reports</span><strong>{foundCount}</strong><small>View found →</small></Link>
       <Link href="/dashboard/claims?view=sent" aria-label={`${claimCount} claim requests`}><span>Claims</span><strong>{claimCount}</strong><small>Open claims →</small></Link>
+      <Link href="/friends" aria-label={`${friendsCount} friends, ${pendingFriendRequests} pending requests`}><span>Friend Circle</span><strong>{friendsCount}</strong><small>{pendingFriendRequests > 0 ? `${pendingFriendRequests} pending →` : "Manage friends →"}</small></Link>
     </section>
     <nav className="dashboard-shortcuts" aria-label="Quick actions">
       <Link className="button button-primary" href="/report/lost">Report Lost</Link>
       <Link className="button button-primary" href="/report/found">Report Found</Link>
       <Link className="button button-outline" href="/items">Search Items</Link>
+      <Link className="button button-outline" href="/friends">Friends{pendingFriendRequests > 0 ? ` (${pendingFriendRequests})` : ""}</Link>
+      <Link className="button button-outline" href="/profile#inventory-title">My Inventory</Link>
       <Link className="button button-outline" href="/dashboard/claims">Claims</Link>
       {user.role === "REVOK_STEWARD" && <Link className="button button-outline" href="/handover">Safe-Keeper Desk</Link>}
     </nav>

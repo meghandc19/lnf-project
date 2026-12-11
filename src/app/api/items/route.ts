@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { analyzeItemReport } from "@/lib/ai/analysis";
+import { buildFriendReportNotificationCopy } from "@/lib/friends/validation";
 import { requirePhoneVerified } from "@/lib/auth/guards";
 import { handleApiError } from "@/lib/api/handle-error";
 import { reportSchema } from "@/lib/items/report-validation";
@@ -197,12 +198,18 @@ export async function POST(request: Request) {
       const friendIds = [...new Set(friendships.map((friendship) => friendship.requesterId === user.id ? friendship.recipientId : friendship.requesterId))];
       if (friendIds.length) {
         const activeFriends = await tx.user.findMany({ where: { id: { in: friendIds }, status: "ACTIVE", deletedAt: null }, select: { id: true } });
+        const friendNotice = buildFriendReportNotificationCopy({
+          reportId: reportRecord.id,
+          reportType: parsed.data.type,
+          itemTitle: reportRecord.title,
+          actorName: user.name,
+        });
         await tx.notification.createMany({
           data: activeFriends.map((friend) => ({
             userId: friend.id,
-            type: "FRIEND_REPORT" as const,
-            title: `Your friend reported a ${parsed.data.type === "LOST" ? "lost" : "found"} item`,
-            message: `Your friend ${user.name}${user.username ? ` (@${user.username})` : ""} reported a ${parsed.data.type === "LOST" ? "lost" : "found"} item: ${reportRecord.title}.`,
+            type: friendNotice.type,
+            title: friendNotice.title,
+            message: friendNotice.message,
             ...(parsed.data.type === "LOST" ? { lostItemId: reportRecord.id } : { foundItemId: reportRecord.id }),
             dedupeKey: `friend-report:${reportRecord.id}:${friend.id}`,
           })),

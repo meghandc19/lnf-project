@@ -26,8 +26,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ fr
       const updated = await tx.friendship.updateMany({ where: { id: friendship.id, status: "PENDING", ...(action === "cancel" ? { requesterId: user.id } : { recipientId: user.id }) }, data: { status, ...(action === "accept" ? { acceptedAt: new Date() } : {}) } });
       if (!updated.count) return false;
       if (action === "accept") {
-        await tx.notification.create({ data: { userId: friendship.requesterId, type: "FRIEND_ACCEPTED", title: "Friend request accepted", message: `${user.name}${user.username ? ` (@${user.username})` : ""} accepted your friend request.`, friendshipId: friendship.id, dedupeKey: `friend-accepted:${friendship.id}:${Date.now()}` } });
+        await tx.notification.create({ data: { userId: friendship.requesterId, type: "FRIEND_REQUEST_ACCEPTED", title: "Friend request accepted", message: `${user.name}${user.username ? ` (@${user.username})` : ""} accepted your friend request.`, friendshipId: friendship.id, dedupeKey: `friend-accepted:${friendship.id}:${Date.now()}` } });
       }
+      await tx.notification.updateMany({ where: { friendshipId: friendship.id, type: "FRIEND_REQUEST", readAt: null }, data: { readAt: new Date() } });
       return true;
     });
     if (!changed) return Response.json({ message: "This friend request has already changed." }, { status: 409 });

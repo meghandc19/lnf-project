@@ -58,7 +58,11 @@ enum NotificationType {
   MODERATION
   FRIEND_REQUEST
   FRIEND_ACCEPTED
+  FRIEND_REQUEST_ACCEPTED
   FRIEND_REPORT
+  FRIEND_LOST_REPORT
+  FRIEND_FOUND_REPORT
+  INVENTORY_POSSIBLE_MATCH
   REPORT_COMMENT
   REPORT_HINT
 }
@@ -121,6 +125,7 @@ model User {
   status UserStatus @default(ACTIVE)
   safeKeeperName  String? @db.VarChar(120)
   custodyLocation String? @db.VarChar(180)
+  receiveFriendInventoryAlerts Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -438,14 +443,21 @@ model Notification {
 }
 
 model InventoryItem {
-  id             String   @id @default(cuid())
-  userId         String
-  name           String   @db.VarChar(100)
-  normalizedName String   @db.VarChar(100)
-  brand          String?  @db.VarChar(100)
-  color          String?  @db.VarChar(80)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id                String   @id @default(cuid())
+  userId            String
+  name              String   @db.VarChar(100)
+  normalizedName    String   @db.VarChar(100)
+  category          String?  @db.VarChar(80)
+  brand             String?  @db.VarChar(100)
+  model             String?  @db.VarChar(100)
+  color             String?  @db.VarChar(80)
+  details           String?  @db.VarChar(500)
+  privateIdentifier String?  @db.VarChar(200)
+  imageUrl          String?
+  imageStorageKey   String?
+  imageMimeType     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   notifications Notification[]

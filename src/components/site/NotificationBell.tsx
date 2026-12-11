@@ -4,16 +4,51 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-type Notice = { id: string; type: string; title: string; message: string; readAt: string | null; createdAt: string; foundItemId: string | null; lostItemId: string | null; claimId: string | null; friendshipId: string | null; reportMessageId: string | null; foundItem: { title: string } | null; reportMessage: { id: string; kind: string; lostItemId: string | null; foundItemId: string | null; parentMessageId: string | null } | null };
+type Notice = {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  readAt: string | null;
+  createdAt: string;
+  foundItemId: string | null;
+  lostItemId: string | null;
+  claimId: string | null;
+  friendshipId: string | null;
+  reportMessageId: string | null;
+  canOpenReport?: boolean;
+  foundItem: { title: string } | null;
+  reportMessage: { id: string; kind: string; lostItemId: string | null; foundItemId: string | null; parentMessageId: string | null } | null;
+};
+
+function noticeMark(type: string) {
+  if (type === "FRIEND_LOST_REPORT") return "⚠";
+  if (type === "FRIEND_FOUND_REPORT") return "📦";
+  if (type === "FRIEND_REQUEST" || type === "FRIEND_ACCEPTED" || type === "FRIEND_REQUEST_ACCEPTED") return "👥";
+  if (type === "INVENTORY_POSSIBLE_MATCH" || type === "MATCH") return "✳";
+  if (type === "MESSAGE") return "↗";
+  return "•";
+}
 
 function destination(notice: Notice) {
-  if (notice.type === "MATCH" && notice.foundItemId) return `/items/found/${encodeURIComponent(notice.foundItemId)}`;
-  if (notice.type === "FRIEND_REPORT") {
-    const type = notice.lostItemId ? "lost" : "found";
-    const id = notice.lostItemId ?? notice.foundItemId;
-    if (id) return `/items/${type}/${encodeURIComponent(id)}`;
+  if ((notice.type === "MATCH" || notice.type === "INVENTORY_POSSIBLE_MATCH") && notice.foundItemId) {
+    return `/items/found/${encodeURIComponent(notice.foundItemId)}`;
   }
-  if (notice.type === "FRIEND_REQUEST" || notice.type === "FRIEND_ACCEPTED") return "/profile?section=friends";
+  if (notice.type === "FRIEND_REPORT" || notice.type === "FRIEND_LOST_REPORT" || notice.type === "FRIEND_FOUND_REPORT") {
+    if (notice.canOpenReport !== false) {
+      const type = notice.lostItemId ? "lost" : "found";
+      const id = notice.lostItemId ?? notice.foundItemId;
+      if (id) return `/items/${type}/${encodeURIComponent(id)}`;
+    }
+    return "/friends";
+  }
+  if (
+    notice.type === "FRIEND_REQUEST" ||
+    notice.type === "FRIEND_ACCEPTED" ||
+    notice.type === "FRIEND_REQUEST_ACCEPTED"
+  ) {
+    return "/friends";
+  }
   if ((notice.type === "REPORT_COMMENT" || notice.type === "REPORT_HINT") && notice.reportMessage) {
     const message = notice.reportMessage;
     const type = message.lostItemId ? "lost" : "found";
@@ -99,15 +134,18 @@ export default function NotificationBell() {
     </button>
     {open && <section className="notification-popover" role="dialog" aria-label="Recent notifications">
       <div className="notification-popover-heading"><strong>Notifications</strong><span>{unreadCount ? `${unreadCount} unread` : "All caught up"}</span></div>
-      {error && <p className="notification-empty" role="status">{error}</p>}{initialLoading && !items.length ? <p className="notification-empty" role="status">Loading notifications…</p> : items.length ? <ul className="notification-list">{items.map((notice) => <li className={`notification-entry-row${notice.type === "FRIEND_REPORT" ? " notification-entry-priority" : ""}${notice.readAt ? "" : " is-unread"}`} key={notice.id}>
+      {error && <p className="notification-empty" role="status">{error}</p>}{initialLoading && !items.length ? <p className="notification-empty" role="status">Loading notifications…</p> : items.length ? <ul className="notification-list">{items.map((notice) => <li className={`notification-entry-row${["FRIEND_REPORT", "FRIEND_LOST_REPORT", "FRIEND_FOUND_REPORT", "INVENTORY_POSSIBLE_MATCH"].includes(notice.type) ? " notification-entry-priority" : ""}${notice.readAt ? "" : " is-unread"}`} key={notice.id}>
         <button type="button" className={`notification-entry${notice.readAt ? "" : " is-unread"}`} onClick={() => void openNotice(notice)}>
-          <span className="notification-entry-mark" aria-hidden="true">{notice.type === "MATCH" ? "✳" : notice.type === "MESSAGE" ? "↗" : "•"}</span>
+          <span className="notification-entry-mark" aria-hidden="true">{noticeMark(notice.type)}</span>
           <span className="notification-entry-copy"><strong>{notice.title}</strong><span>{notice.message}</span><small>{new Date(notice.createdAt).toLocaleString()}</small></span>
         </button>
         {!notice.readAt && <span className="notification-unread-dot" aria-label="Unread" />}
         {notice.readAt && <button type="button" className="notification-delete" aria-label={`Delete viewed notification: ${notice.title}`} title="Delete viewed notification" disabled={Boolean(deletingId)} onClick={() => void deleteNotice(notice)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v6m4-6v6" /></svg></button>}
       </li>)}</ul> : <p className="notification-empty">You don’t have any notifications yet.</p>}
-      <Link className="notification-all-link" href="/dashboard/claims" onClick={() => setOpen(false)}>Open claim conversations</Link>
+      <div className="notification-popover-footer">
+        <Link className="notification-all-link" href="/friends" onClick={() => setOpen(false)}>Friends Circle</Link>
+        <Link className="notification-all-link" href="/dashboard/claims" onClick={() => setOpen(false)}>Open claim conversations</Link>
+      </div>
     </section>}
   </div>;
 }
