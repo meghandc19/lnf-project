@@ -42,7 +42,7 @@
 
 .reportPage :global(.report-form) {
   min-width: 0;
-  gap: 11px;
+  gap: 15px;
 }
 
 .reportPage :global(.report-field-grid) {
@@ -60,8 +60,8 @@
 
 /* Lost Report specific refinements */
 .reportPage :global(.report-form-lost .found-form-section) {
-  gap: 10px;
-  padding: 13px 14px;
+  gap: 11px;
+  padding: 15px 16px;
   border-radius: 13px;
 }
 
@@ -85,13 +85,14 @@
 
 .reportPage :global(.lost-auto-textarea) {
   min-height: 44px !important;
+  height: 44px;
   max-height: 180px;
   padding: 10px 12px !important;
   border-radius: 11px;
   font-size: 15px !important;
   line-height: 1.4 !important;
   resize: none !important;
-  overflow-y: auto;
+  overflow-y: hidden;
 }
 
 .reportPage :global(.lost-upload-box) {
@@ -264,18 +265,23 @@
 }
 
 .reportPage :global(.auth-submit) {
+  margin-top: 4px;
   min-height: 48px;
   border-radius: 12px;
 }
 
+.reportPage :global(.report-privacy-note) {
+  margin: 2px 0 0;
+}
+
 /* Found Report specific refinements */
 .reportPage :global(.report-form-found) {
-  gap: 10px;
+  gap: 15px;
 }
 
 .reportPage :global(.report-form-found .found-form-section) {
-  gap: 9px;
-  padding: 13px 14px;
+  gap: 11px;
+  padding: 15px 16px;
   border-radius: 13px;
 }
 
@@ -299,41 +305,34 @@
 
 .reportPage :global(.found-photo-actions) {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.reportPage :global(.found-camera-open),
-.reportPage :global(.found-gallery-pick) {
+.reportPage :global(.found-camera-open) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
-  min-height: 44px;
-  padding: 0 10px;
+  min-height: 46px;
+  padding: 0 14px;
   border-radius: 11px;
-  font-size: 13px;
+  color: #fff;
+  font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
 }
 
-.reportPage :global(.found-camera-open svg),
-.reportPage :global(.found-gallery-pick svg) {
-  width: 18px;
-  height: 18px;
+.reportPage :global(.found-camera-open svg) {
+  width: 19px;
+  height: 19px;
   flex-shrink: 0;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.85;
+  stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.reportPage :global(.found-gallery-pick.is-disabled) {
-  opacity: 0.55;
-  pointer-events: none;
 }
 
 .reportPage :global(.found-camera-frame) {
@@ -527,8 +526,8 @@
 
   .lostHeading,
   .foundHeading {
-    gap: 4px;
-    margin-bottom: 4px;
+    gap: 5px;
+    margin-bottom: 6px;
   }
 
   .lostHeading :global(.page-title),
@@ -537,7 +536,7 @@
   }
 
   .reportPage :global(.report-card) {
-    margin-top: 8px;
+    margin-top: 10px;
     padding: 0;
     border: 0;
     background: transparent;
@@ -546,19 +545,19 @@
 
   .reportPage :global(.report-form-lost),
   .reportPage :global(.report-form-found) {
-    gap: 10px;
+    gap: 14px;
   }
 
   .reportPage :global(.report-form-lost .found-form-section),
   .reportPage :global(.report-form-found .found-form-section) {
-    gap: 9px;
-    padding: 12px;
+    gap: 11px;
+    padding: 14px;
   }
 
   .reportPage :global(.report-form-lost .report-field-grid),
   .reportPage :global(.report-form-found .report-field-grid) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: 10px;
   }
 
   .reportPage :global(.report-form-lost .auth-field input),
@@ -573,6 +572,7 @@
   .reportPage :global(.report-form-found .auth-submit) {
     width: 100%;
     min-height: 48px;
+    margin-top: 4px;
   }
 
   .reportPage :global(.found-camera-actions .button) {

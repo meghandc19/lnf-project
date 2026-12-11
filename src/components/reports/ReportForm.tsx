@@ -46,7 +46,9 @@ function localDateTimeValue() {
 
 function autoSizeTextarea(el: HTMLTextAreaElement) {
   el.style.height = "auto";
-  el.style.height = `${Math.min(Math.max(el.scrollHeight, 44), 180)}px`;
+  const nextHeight = Math.min(Math.max(el.scrollHeight, 44), 180);
+  el.style.height = `${nextHeight}px`;
+  el.style.overflowY = el.scrollHeight > 180 ? "auto" : "hidden";
 }
 
 type ExtendedTrackCapabilities = MediaTrackCapabilities & {
@@ -64,14 +66,12 @@ function CameraCapture({
   photoCount,
   maxImages,
   onCapture,
-  onSelectFiles,
 }: {
   disabled: boolean;
   maxReached: boolean;
   photoCount: number;
   maxImages: number;
   onCapture: (file: File) => void;
-  onSelectFiles: (files: FileList) => void;
 }) {
   const [cameraOpen, setCameraOpen] = useState(false);
   const [facingMode, setFacingMode] = useState<"environment" | "user">("environment");
@@ -126,10 +126,10 @@ function CameraCapture({
         const name = error instanceof DOMException ? error.name : "";
         setCameraMessage(
           name === "NotAllowedError"
-            ? "Camera permission was denied. Allow camera access and retry, or choose a photo from your device."
+            ? "Camera permission was denied. Allow camera access in your browser settings and retry."
             : name === "NotFoundError"
-              ? "No camera was found on this device. Choose an existing photo from your device instead."
-              : "The camera could not be opened. Check permission and retry, or choose a photo from your device.",
+              ? "No camera was found on this device. A live camera photo is required for found items."
+              : "The camera could not be opened. Check browser permission and try again.",
         );
       });
 
@@ -147,7 +147,7 @@ function CameraCapture({
     setCameraMessage("");
     setCaptureMessage("");
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraMessage("Camera access is unavailable in this browser. Choose an existing photo from your device.");
+      setCameraMessage("Camera access is unavailable in this browser. Try Chrome or Safari with camera permission.");
       return;
     }
     setCameraOpen(true);
@@ -228,25 +228,6 @@ function CameraCapture({
             </svg>
             Open camera
           </button>
-          <label className={`button button-outline found-gallery-pick${disabled || maxReached ? " is-disabled" : ""}`}>
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              className="visually-hidden"
-              disabled={disabled || maxReached}
-              onChange={(event) => {
-                if (event.target.files?.length) onSelectFiles(event.target.files);
-                event.currentTarget.value = "";
-              }}
-            />
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="3" y="5" width="18" height="14" rx="2" />
-              <circle cx="8.5" cy="10" r="1.5" />
-              <path d="m21 16-5-5-5 5-2.5-2.5L3 18" />
-            </svg>
-            Choose photo
-          </label>
         </div>
       ) : (
         <div className="found-camera-panel">
@@ -568,7 +549,6 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
         photoCount={photos.length}
         maxImages={maxImages}
         onCapture={(file) => addFiles([file])}
-        onSelectFiles={(files) => addFiles(files)}
       />
       {photoMessage && <p className="auth-message report-upload-error" role="alert">{photoMessage}</p>}
       {photos.length > 0 && (
@@ -756,7 +736,7 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
                 minLength={10}
                 maxLength={2000}
                 rows={1}
-                placeholder="Visible features, marks or identifying details…"
+                placeholder="Visible marks or key details…"
                 onInput={(event) => autoSizeTextarea(event.currentTarget)}
               />
             </label>
@@ -814,7 +794,7 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
                 name="privateDetails"
                 maxLength={1000}
                 rows={1}
-                placeholder="Any private mark or detail only the real owner would know…"
+                placeholder="Hidden mark or private clue…"
                 onInput={(event) => autoSizeTextarea(event.currentTarget)}
               />
               <small className="report-field-help">Private verification detail — never shown in public search results.</small>
@@ -875,7 +855,7 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
                 minLength={10}
                 maxLength={2000}
                 rows={1}
-                placeholder="Visible features, marks or other identifying details…"
+                placeholder="Visible marks or key details…"
                 onInput={(event) => autoSizeTextarea(event.currentTarget)}
               />
             </label>
@@ -1012,7 +992,7 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
                 name="privateDetails"
                 maxLength={1000}
                 rows={1}
-                placeholder="Any private detail that can help confirm ownership…"
+                placeholder="Hidden mark or private clue…"
                 onInput={(event) => autoSizeTextarea(event.currentTarget)}
               />
               <small className="report-field-help">Private verification detail — never shown in public search.</small>
