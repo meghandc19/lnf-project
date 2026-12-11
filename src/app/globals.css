@@ -3065,3 +3065,20 @@ body { background: var(--paper); color: var(--ink); font-family: var(--font-body
     justify-content: center;
   }
 }
+
+/* Route-aware compact footer for non-home / non-about pages */
+.footer-inner.is-compact {
+  grid-template-columns: 1.15fr .75fr .75fr;
+  padding-block: 30px 24px;
+  gap: 28px;
+}
+@media (max-width: 720px) {
+  .footer-inner.is-compact {
+    grid-template-columns: 1fr 1fr;
+    gap: 18px 16px;
+    padding-block: 24px 18px;
+  }
+  .footer-inner.is-compact .footer-brand-block {
+    grid-column: 1 / -1;
+  }
+}

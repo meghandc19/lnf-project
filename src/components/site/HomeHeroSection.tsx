@@ -20,30 +20,53 @@ export default function HomeHeroSection({
   const isCustodian = role === "REVOK_STEWARD";
   const isAdmin = role === "ADMIN" || role === "SUPER_ADMIN";
   const hasFourthAction = isCustodian || isAdmin;
-  return <section className="home-hero-section">
-    <div className="home-hero-grid">
-      <div className="home-hero-copy">
-        <h1><span>Lost something?</span><span>Let’s find its way home.</span></h1>
-        <p className="home-hero-description">A little kindness can turn a lost moment into a found connection.</p>
-        <div className={`home-hero-actions${hasFourthAction ? " home-hero-actions-custodian" : ""}`}>
-          <Link href="/report/lost" className="button button-primary button-large home-hero-action"><ActionIcon name="lost" /><span>Report lost</span></Link>
-          <Link href="/report/found" className="button button-primary button-large home-hero-action"><ActionIcon name="found" /><span>Report found</span></Link>
-          <Link href="/items" className="button button-primary button-large home-hero-action"><ActionIcon name="search" /><span>Search Items</span></Link>
-          {isCustodian && (
-            <Link href="/handover" className="button button-primary button-large home-hero-action">
-              <ActionIcon name="handover" />
-              <span>Safe-Keeper{pendingHandoverCount > 0 ? ` (${pendingHandoverCount})` : ""}</span>
+
+  return (
+    <section className="home-hero-section">
+      <div className="home-hero-grid">
+        <div className="home-hero-copy">
+          <h1>
+            <span>Lost something?</span>
+            <span>Let’s find its way home.</span>
+          </h1>
+          <div className={`home-hero-actions${hasFourthAction ? " home-hero-actions-custodian" : ""}`}>
+            <Link href="/report/lost" className="button button-primary button-large home-hero-action">
+              <ActionIcon name="lost" />
+              <span>Report lost</span>
             </Link>
-          )}
-          {isAdmin && (
-            <Link href="/admin" className="button button-primary button-large home-hero-action">
-              <ActionIcon name="admin" />
-              <span>Admin Dashboard</span>
+            <Link href="/report/found" className="button button-primary button-large home-hero-action">
+              <ActionIcon name="found" />
+              <span>Report found</span>
             </Link>
+            <Link href="/items" className="button button-primary button-large home-hero-action">
+              <ActionIcon name="search" />
+              <span>Search items</span>
+            </Link>
+            {isCustodian && (
+              <Link href="/handover" className="button button-primary button-large home-hero-action">
+                <ActionIcon name="handover" />
+                <span>Safe-Keeper{pendingHandoverCount > 0 ? ` (${pendingHandoverCount})` : ""}</span>
+              </Link>
+            )}
+            {isAdmin && (
+              <Link href="/admin" className="button button-primary button-large home-hero-action">
+                <ActionIcon name="admin" />
+                <span>Admin Dashboard</span>
+              </Link>
+            )}
+          </div>
+          {!signedIn && (
+            <div className="home-hero-auth-boxes">
+              <Link href="/login" className="home-hero-auth-box">
+                Log in
+              </Link>
+              <Link href="/register" className="home-hero-auth-box">
+                Create Account
+              </Link>
+            </div>
           )}
         </div>
-        {!signedIn && <div className="home-hero-auth-boxes"><Link href="/login" className="home-hero-auth-box">Log in</Link><Link href="/register" className="home-hero-auth-box">Create Account</Link></div>}
       </div>
-    </div>
-  </section>;
+    </section>
+  );
 }

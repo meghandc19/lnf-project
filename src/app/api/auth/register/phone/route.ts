@@ -3,7 +3,12 @@ import { prisma } from "@/lib/prisma";
 import { verifyWidgetAccessToken } from "@/lib/auth/sms";
 import { matchesOtpIntent } from "@/lib/auth/otp-intent";
 import { hashPassword } from "better-auth/crypto";
-import { indianPhoneSchema, normalizeIndianPhone, usernameSchema } from "@/lib/validation/common";
+import {
+  indianPhoneSchema,
+  normalizeIndianPhone,
+  registrationPasswordSchema,
+  usernameSchema,
+} from "@/lib/validation/common";
 import { checkRateLimit, hashRateLimitKey, rateLimitResponse } from "@/lib/security/rate-limit";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
 import { handleApiError } from "@/lib/api/handle-error";
@@ -14,7 +19,7 @@ const phoneRegistrationSchema = z.object({
   challengeToken: z.string().min(32).max(128),
   name: z.string().trim().min(2).max(100),
   username: usernameSchema,
-  password: z.string().min(8).max(128),
+  password: registrationPasswordSchema,
 });
 
 export async function POST(request: Request) {

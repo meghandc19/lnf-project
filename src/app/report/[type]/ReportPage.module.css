@@ -1,18 +1,48 @@
 .reportPage {
   width: min(920px, calc(100% - 40px));
-  padding-top: clamp(16px, 3vw, 38px);
+  padding-top: clamp(14px, 2.6vw, 32px);
+}
+
+.lostHeading,
+.foundHeading {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 2px;
+}
+
+.lostHeading :global(.page-title),
+.foundHeading :global(.page-title) {
+  font-size: clamp(25px, 4.4vw, 40px);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+
+.foundHeading :global(.found-back-link) {
+  min-height: 28px;
+  margin-bottom: 0;
+  font-size: 12.5px;
+}
+
+.lostPrivacyWarning,
+.foundWarning {
+  margin: 0;
+  color: #b42318;
+  font-size: clamp(11.5px, 2.9vw, 13px);
+  font-weight: 600;
+  line-height: 1.35;
 }
 
 .reportPage :global(.report-card) {
   max-width: 860px;
-  margin-top: 14px;
-  padding: clamp(14px, 2.5vw, 26px);
+  margin-top: 12px;
+  padding: clamp(14px, 2.5vw, 24px);
   border-radius: 14px;
 }
 
 .reportPage :global(.report-form) {
   min-width: 0;
-  gap: 12px;
+  gap: 11px;
 }
 
 .reportPage :global(.report-field-grid) {
@@ -28,6 +58,207 @@
   outline-offset: 1px;
 }
 
+/* Lost Report specific refinements */
+.reportPage :global(.report-form-lost .found-form-section) {
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 13px;
+}
+
+.reportPage :global(.report-form-lost .found-section-heading h2) {
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+.reportPage :global(.report-form-lost .auth-field) {
+  gap: 5px;
+  font-size: 13px;
+}
+
+.reportPage :global(.report-form-lost .auth-field input),
+.reportPage :global(.report-form-lost .auth-field select) {
+  min-height: 44px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  font-size: 15px;
+}
+
+.reportPage :global(.lost-auto-textarea) {
+  min-height: 44px !important;
+  max-height: 180px;
+  padding: 10px 12px !important;
+  border-radius: 11px;
+  font-size: 15px !important;
+  line-height: 1.4 !important;
+  resize: none !important;
+  overflow-y: auto;
+}
+
+.reportPage :global(.lost-upload-box) {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 13px;
+  border: 1px dashed #99bda3;
+  border-radius: 12px;
+  background: #f7fbf8;
+  color: var(--green-deep);
+  cursor: pointer;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+
+.reportPage :global(.lost-upload-box:hover),
+.reportPage :global(.lost-upload-box.is-dragging) {
+  border-color: var(--green);
+  background: #ebf6ee;
+}
+
+.reportPage :global(.lost-upload-icon) {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  border-radius: 10px;
+  background: #e3f3e8;
+  color: var(--green);
+}
+
+.reportPage :global(.lost-upload-icon svg) {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.reportPage :global(.lost-upload-copy) {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.reportPage :global(.lost-upload-copy strong) {
+  font-size: 13.5px;
+  line-height: 1.25;
+}
+
+.reportPage :global(.lost-upload-copy span) {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+.reportPage :global(.lost-photo-restriction) {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.reportPage :global(.lost-photo-count) {
+  margin: 0;
+  color: var(--green-deep);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.reportPage :global(.lost-preview-grid) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.reportPage :global(.lost-preview-grid.is-single) {
+  grid-template-columns: minmax(0, 180px);
+}
+
+.reportPage :global(.lost-preview-tile) {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid #d5e2d8;
+  border-radius: 11px;
+  background: #f1f6f2;
+}
+
+.reportPage :global(.lost-preview-tap) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.reportPage :global(.lost-preview-tap img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.reportPage :global(.lost-preview-fallback) {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  padding: 10px;
+  text-align: center;
+  color: var(--green-deep);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.reportPage :global(.lost-preview-crop-pill) {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(16, 43, 32, 0.72);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.reportPage :global(.lost-preview-remove) {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  padding: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  border-radius: 999px;
+  background: rgba(16, 43, 32, 0.82);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.reportPage :global(.lost-preview-remove:hover) {
+  background: #9d3027;
+}
+
+.reportPage :global(.lost-preview-remove svg) {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+}
+
 .reportPage :global(.image-preview-card) {
   min-width: 0;
 }
@@ -37,23 +268,320 @@
   border-radius: 12px;
 }
 
+/* Found Report specific refinements */
+.reportPage :global(.report-form-found) {
+  gap: 10px;
+}
+
+.reportPage :global(.report-form-found .found-form-section) {
+  gap: 9px;
+  padding: 13px 14px;
+  border-radius: 13px;
+}
+
+.reportPage :global(.report-form-found .found-section-heading h2) {
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+.reportPage :global(.report-form-found .auth-field) {
+  gap: 5px;
+  font-size: 13px;
+}
+
+.reportPage :global(.report-form-found .auth-field input),
+.reportPage :global(.report-form-found .auth-field select) {
+  min-height: 44px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  font-size: 15px;
+}
+
+.reportPage :global(.found-photo-actions) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.reportPage :global(.found-camera-open),
+.reportPage :global(.found-gallery-pick) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.reportPage :global(.found-camera-open svg),
+.reportPage :global(.found-gallery-pick svg) {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.reportPage :global(.found-gallery-pick.is-disabled) {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.reportPage :global(.found-camera-frame) {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #14261f;
+}
+
+.reportPage :global(.found-camera-frame video) {
+  display: block;
+  width: 100%;
+  max-height: min(40svh, 300px);
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: #14261f;
+}
+
+.reportPage :global(.found-camera-overlay-tools) {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.reportPage :global(.found-camera-chip) {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  background: rgba(16, 43, 32, 0.78);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.reportPage :global(.found-camera-chip.is-active) {
+  border-color: #ffe08a;
+  background: rgba(18, 86, 56, 0.92);
+  color: #fff6d6;
+}
+
+.reportPage :global(.found-camera-actions) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.reportPage :global(.found-camera-actions .button) {
+  flex: initial;
+  min-height: 44px;
+  border-radius: 11px;
+  padding: 0 16px;
+}
+
+.reportPage :global(.found-photo-meta-row) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.reportPage :global(.found-photo-counter) {
+  color: var(--green-deep);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.reportPage :global(.found-photo-hint) {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.reportPage :global(.found-preview-image) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.reportPage :global(.found-safekeeper-picker) {
+  display: grid;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.reportPage :global(.found-safekeeper-list) {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.reportPage :global(.found-safekeeper-legend) {
+  margin-bottom: 5px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.reportPage :global(.found-safekeeper-row) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 10px 12px;
+  border: 1px solid #d9e5dc;
+  border-radius: 11px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+
+.reportPage :global(.found-safekeeper-row:has(input:checked)) {
+  border-color: #168157;
+  background: #f1f8f3;
+  box-shadow: inset 0 0 0 1px #168157;
+}
+
+.reportPage :global(.found-safekeeper-row input) {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #087c48;
+}
+
+.reportPage :global(.found-safekeeper-info) {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.reportPage :global(.found-safekeeper-info strong) {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.reportPage :global(.found-safekeeper-info small) {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.reportPage :global(.found-safekeeper-confirm) {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid #cde4d4;
+  border-radius: 11px;
+  background: #f2f8f3;
+  color: #244838;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.reportPage :global(.found-safekeeper-confirm p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.reportPage :global(.found-safekeeper-note) {
+  margin-top: 2px !important;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.reportPage :global(.report-form-found .report-safety-note) {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
 @media (max-width: 680px) {
   .reportPage {
     width: calc(100% - 24px);
-    padding-top: 14px;
+    padding-top: 8px;
+    padding-bottom: 24px;
+  }
+
+  .lostHeading,
+  .foundHeading {
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+
+  .lostHeading :global(.page-title),
+  .foundHeading :global(.page-title) {
+    font-size: clamp(23px, 6.4vw, 29px);
   }
 
   .reportPage :global(.report-card) {
-    margin-top: 10px;
+    margin-top: 8px;
     padding: 0;
     border: 0;
     background: transparent;
     box-shadow: none;
   }
 
-  .reportPage :global(.report-field-grid) {
+  .reportPage :global(.report-form-lost),
+  .reportPage :global(.report-form-found) {
+    gap: 10px;
+  }
+
+  .reportPage :global(.report-form-lost .found-form-section),
+  .reportPage :global(.report-form-found .found-form-section) {
+    gap: 9px;
+    padding: 12px;
+  }
+
+  .reportPage :global(.report-form-lost .report-field-grid),
+  .reportPage :global(.report-form-found .report-field-grid) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+  }
+
+  .reportPage :global(.report-form-lost .auth-field input),
+  .reportPage :global(.report-form-lost .auth-field select),
+  .reportPage :global(.report-form-found .auth-field input),
+  .reportPage :global(.report-form-found .auth-field select),
+  .reportPage :global(.lost-auto-textarea) {
+    font-size: 16px !important;
+  }
+
+  .reportPage :global(.report-form-lost .auth-submit),
+  .reportPage :global(.report-form-found .auth-submit) {
+    width: 100%;
+    min-height: 48px;
+  }
+
+  .reportPage :global(.found-camera-actions .button) {
+    flex-basis: auto;
+  }
+
+  .reportPage :global(.found-custody-card) {
+    min-height: 62px;
+    padding: 10px 11px;
   }
 
   .reportPage :global(.image-preview-grid) {

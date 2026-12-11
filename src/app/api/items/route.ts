@@ -82,6 +82,15 @@ export async function POST(request: Request) {
     }
 
     const files = form.getAll("images").filter((value): value is File => value instanceof File);
+    if (parsed.data.type === "LOST" && files.length > 2) {
+      return Response.json({ message: "Choose up to 2 photos for a lost item report." }, { status: 400 });
+    }
+    if (parsed.data.type === "FOUND" && files.length === 0) {
+      return Response.json({ message: "Add at least 1 photo of the found item." }, { status: 400 });
+    }
+    if (parsed.data.type === "FOUND" && files.length > 2) {
+      return Response.json({ message: "Choose up to 2 photos for a found item report." }, { status: 400 });
+    }
     if (files.length > 3) return Response.json({ message: "Choose up to 3 images." }, { status: 400 });
     if (parsed.data.type === "FOUND" && files.some((file) => !isAllowedFoundItemPhotoSize(file.size))) {
       return Response.json({ message: "Each found-item photo must be smaller than 4 MB." }, { status: 413 });

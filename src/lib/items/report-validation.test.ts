@@ -39,6 +39,26 @@ test("found report accepts only the supported custody values", () => {
   assert.equal(reportSchema.safeParse({ ...validReport, type: "FOUND", custodyStatus: "HANDOVER_PENDING" }).success, false);
   assert.equal(reportSchema.safeParse({ ...validReport, type: "FOUND", custodyStatus: "HANDOVER_PENDING", stewardId: "custodian_1" }).success, true);
   assert.equal(reportSchema.safeParse({ ...validReport, type: "FOUND", custodyStatus: "AT_HOME" }).success, false);
+  assert.equal(
+    reportSchema.safeParse({
+      ...validReport,
+      type: "FOUND",
+      brand: "Cello",
+      color: "",
+      custodyStatus: "WITH_FINDER",
+    }).success,
+    true,
+  );
+  assert.equal(
+    reportSchema.safeParse({
+      ...validReport,
+      type: "FOUND",
+      brand: "Cello",
+      color: "Black",
+      custodyStatus: "WITH_FINDER",
+    }).success,
+    true,
+  );
 });
 
 test("edit validation rejects unknown fields and only permits supported lifecycle states", () => {

@@ -36,7 +36,11 @@ export default async function Home() {
           role={user?.role ?? null}
           pendingHandoverCount={pendingHandoverCount}
         />
-        <RecommendedMatchesSection matches={recommendedMatches} variant="home" />
+        <RecommendedMatchesSection
+          matches={recommendedMatches}
+          variant="home"
+          signedIn={Boolean(user)}
+        />
       </main>
       <SiteFooter />
     </div>

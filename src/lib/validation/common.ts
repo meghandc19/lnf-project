@@ -9,6 +9,11 @@ export const usernameSchema = z
   .max(8, "Username must be 8 characters or fewer.")
   .regex(/^[a-zA-Z0-9_@]+$/, "Only letters, numbers, _ and @ are allowed.");
 
+export const registrationPasswordSchema = z
+  .string()
+  .min(4, "Password must be 4 to 8 characters.")
+  .max(8, "Password must be 4 to 8 characters.");
+
 export const indianPhoneSchema = z
   .string()
   .trim()

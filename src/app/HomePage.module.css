@@ -3,14 +3,16 @@
 }
 
 .homePage :global(.home-hero-section) {
-  min-height: min(640px, calc(100svh - 68px));
+  min-height: min(620px, calc(100svh - 88px));
+  display: flex;
+  align-items: center;
 }
 
 .homePage :global(.home-hero-grid) {
   width: min(100% - 48px, 1140px);
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
-  padding-block: 44px 56px;
+  padding-block: 40px 48px;
 }
 
 .homePage :global(.home-hero-copy) {
@@ -20,23 +22,24 @@
 
 .homePage :global(.home-hero-copy h1) {
   max-width: none;
-  font-size: clamp(44px, 5.4vw, 76px);
-  line-height: 1.04;
+  margin-bottom: 24px;
+  font-size: clamp(42px, 5.2vw, 72px);
+  line-height: 1.05;
+  letter-spacing: -0.045em;
   overflow-wrap: anywhere;
 }
 
-.homePage :global(.home-hero-description) {
-  max-width: 600px;
-  margin: 14px 0 24px;
-  font-size: clamp(16px, 1.35vw, 19px);
-}
-
 .homePage :global(.home-hero-action) {
-  min-height: 60px;
+  min-height: 58px;
   border-radius: 14px;
   font-size: 16px;
   white-space: normal;
   text-align: center;
+}
+
+.homePage :global(.home-hero-auth-boxes) {
+  margin-top: 16px;
+  gap: 10px;
 }
 
 .homePage :global(.home-hero-action:focus-visible),
@@ -44,53 +47,117 @@
   outline-offset: 4px;
 }
 
+/* Homepage Recommended Matches spacing & compact card polish */
+.homePage :global(.zoro-rec-home) {
+  margin-top: 12px;
+  margin-bottom: 28px;
+  padding-top: 16px;
+  padding-bottom: 12px;
+  border-top: 1px solid var(--line);
+  gap: 12px;
+}
+
+.homePage :global(.zoro-rec-home .zoro-rec-header) {
+  align-items: center;
+}
+
+.homePage :global(.zoro-rec-home .zoro-rec-header .eyebrow) {
+  margin: 0 0 3px;
+}
+
+.homePage :global(.zoro-rec-home .zoro-rec-header h2) {
+  margin: 0;
+  font-size: clamp(19px, 2.5vw, 23px);
+  line-height: 1.2;
+}
+
+.homePage :global(.zoro-rec-home .zoro-rec-grid) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.homePage :global(.zoro-rec-home .zoro-rec-card) {
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(16, 52, 34, 0.04);
+}
+
+.homePage :global(.zoro-rec-home .zoro-rec-body h3),
+.homePage :global(.zoro-rec-home .zoro-rec-meta),
+.homePage :global(.zoro-rec-home .zoro-rec-reason),
+.homePage :global(.zoro-rec-home .zoro-rec-source) {
+  overflow-wrap: anywhere;
+}
+
+.homePage :global(.zoro-rec-empty) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--white);
+}
+
+.homePage :global(.zoro-rec-empty p) {
+  margin: 0;
+  flex: 1 1 240px;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
 @media (max-width: 950px) {
   .homePage :global(.home-hero-grid) {
     width: min(100% - 36px, 780px);
-    padding-block: 32px 44px;
+    padding-block: 30px 38px;
   }
 
   .homePage :global(.home-hero-copy h1) {
-    font-size: clamp(38px, 6.2vw, 56px);
+    font-size: clamp(36px, 6vw, 52px);
+    margin-bottom: 20px;
   }
 
   .homePage :global(.home-hero-action) {
     min-height: 54px;
     font-size: 15px;
   }
+
+  .homePage :global(.zoro-rec-home .zoro-rec-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 650px) {
   .homePage :global(.home-hero-section) {
-    min-height: 0;
+    min-height: calc(100svh - 60px);
+    align-items: center;
   }
 
   .homePage :global(.home-hero-grid) {
     width: calc(100% - 28px);
-    padding-block: 22px 32px;
+    padding-block: 22px 30px;
   }
 
   .homePage :global(.home-hero-copy h1) {
-    font-size: clamp(30px, 8.6vw, 40px);
-    line-height: 1.05;
-  }
-
-  .homePage :global(.home-hero-description) {
-    margin: 10px 0 18px;
-    font-size: 15px;
-    line-height: 1.48;
+    margin-bottom: 18px;
+    font-size: clamp(28px, 8.2vw, 38px);
+    line-height: 1.09;
+    letter-spacing: -0.04em;
   }
 
   .homePage :global(.home-hero-actions) {
     grid-template-columns: minmax(0, 1fr);
-    gap: 9px;
+    gap: 10px;
   }
 
   .homePage :global(.home-hero-action) {
-    min-height: 50px;
+    min-height: 52px;
     font-size: 15px;
-    padding: 10px 14px;
+    padding: 11px 14px;
     border-radius: 12px;
+    justify-content: center;
   }
 
   .homePage :global(.home-hero-action svg) {
@@ -99,14 +166,96 @@
     height: 20px;
   }
 
-  .homePage :global(.home-hero-action:nth-child(3)) {
+  .homePage :global(.home-hero-action:nth-child(3)),
+  .homePage :global(.home-hero-actions-custodian .home-hero-action:nth-child(3)) {
     grid-column: auto;
   }
 
+  .homePage :global(.home-hero-auth-boxes) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+
   .homePage :global(.home-hero-auth-box) {
-    flex: 1 1 0;
-    min-height: 42px;
-    padding: 7px 14px;
+    min-height: 46px;
+    width: 100%;
+    padding: 8px 10px;
     font-size: 14px;
+    border-radius: 12px;
+    white-space: nowrap;
+  }
+
+  .homePage :global(.zoro-rec-home) {
+    width: calc(100% - 28px);
+    margin-top: 4px;
+    margin-bottom: 20px;
+    padding-top: 16px;
+    padding-bottom: 4px;
+    gap: 10px;
+  }
+
+  .homePage :global(.zoro-rec-home .zoro-rec-grid) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .homePage :global(.zoro-rec-home .zoro-rec-link) {
+    padding: 11px;
+    gap: 11px;
+  }
+
+  .homePage :global(.zoro-rec-home .zoro-rec-media) {
+    width: 68px;
+    height: 68px;
+    flex: 0 0 68px;
+    border-radius: 10px;
+  }
+
+  .homePage :global(.zoro-rec-home .zoro-rec-body h3) {
+    font-size: 14.5px;
+    line-height: 1.25;
+  }
+
+  .homePage :global(.zoro-rec-home .zoro-rec-meta),
+  .homePage :global(.zoro-rec-home .zoro-rec-reason) {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .homePage :global(.zoro-rec-home .zoro-rec-source) {
+    font-size: 11px;
+  }
+
+  .homePage :global(.zoro-rec-empty) {
+    padding: 12px;
+    border-radius: 12px;
+  }
+
+  .homePage :global(.zoro-rec-empty .button) {
+    width: 100%;
+  }
+}
+
+@media (max-width: 360px) {
+  .homePage :global(.home-hero-grid),
+  .homePage :global(.zoro-rec-home) {
+    width: calc(100% - 24px);
+  }
+
+  .homePage :global(.home-hero-copy h1) {
+    font-size: clamp(26px, 8vw, 31px);
+  }
+
+  .homePage :global(.home-hero-action) {
+    min-height: 49px;
+    font-size: 14.5px;
+  }
+
+  .homePage :global(.home-hero-auth-box) {
+    min-height: 44px;
+    padding: 8px 6px;
+    font-size: 13px;
   }
 }

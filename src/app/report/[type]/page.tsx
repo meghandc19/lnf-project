@@ -26,14 +26,19 @@ export default async function ReportPage({
     <div className="site-page">
       <SiteHeader />
       <main className={`subpage-main report-page-main page-width ${styles.reportPage}${isLost ? " report-page-main-lost" : ""}`}>
-        {isLost ? <>
-          <h1 className="page-title">Report Lost Item</h1>
-          <p className="page-intro">Share a few details to help someone recognize your lost item.</p>
-        </> : <div className="found-page-heading">
+        {isLost ? (
+          <div className={styles.lostHeading}>
+            <h1 className="page-title">Report Lost Item</h1>
+            <p className={styles.lostPrivacyWarning} role="note">
+              Never share passwords, OTPs, PINs or confidential information.
+            </p>
+          </div>
+        ) : <div className={`found-page-heading ${styles.foundHeading}`}>
           <Link href="/" className="found-back-link">← Back to home</Link>
-          <p className="eyebrow">Report a found item</p>
           <h1 className="page-title">Report a Found Item</h1>
-          <p className="page-intro">Found something that belongs to someone else? Help return it safely.</p>
+          <p className={styles.foundWarning} role="note">
+            Upload a genuine photo of the found item. Do not upload AI-generated or misleading images.
+          </p>
         </div>}
         {canReport ? <section className={`report-card${isLost ? " report-card-lost" : ""}`}><ReportForm type={isLost ? "LOST" : "FOUND"} /></section> : (
           <section className="empty-state report-state">
