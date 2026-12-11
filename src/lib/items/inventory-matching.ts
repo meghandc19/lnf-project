@@ -73,7 +73,7 @@ export type InventoryMatchSubject = {
   details?: string | null;
 };
 
-export type FoundMatchTarget = {
+export type ReportMatchTarget = {
   title: string;
   category?: string | null;
   subcategory?: string | null;
@@ -84,6 +84,8 @@ export type FoundMatchTarget = {
   identifyingMarks?: string | null;
   material?: string | null;
 };
+
+export type FoundMatchTarget = ReportMatchTarget;
 
 export type InventoryMatchEvaluation = {
   matched: boolean;

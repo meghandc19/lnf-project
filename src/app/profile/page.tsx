@@ -27,7 +27,6 @@ export default async function ProfilePage() {
         color: true,
         details: true,
         privateIdentifier: true,
-        imageUrl: true,
       },
     }),
     prisma.account.findFirst({ where: { userId: user.id, providerId: "google" }, select: { id: true } }),

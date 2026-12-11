@@ -71,7 +71,7 @@
 }
 
 .profilePage :global(.profile-layout) {
-  grid-template-columns: minmax(0, 1.4fr) minmax(260px, .8fr);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .profilePage :global(.profile-card),

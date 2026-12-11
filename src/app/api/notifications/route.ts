@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { handleApiError } from "@/lib/api/handle-error";
 import { requireCanBrowse } from "@/lib/auth/guards";
+import { pruneOldReadNotifications } from "@/lib/notifications/retention";
 import { prisma } from "@/lib/prisma";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
 import type { Prisma } from "@/generated/prisma/client";
@@ -11,6 +12,7 @@ const FRIEND_REPORT_TYPES = new Set(["FRIEND_REPORT", "FRIEND_LOST_REPORT", "FRI
 export async function GET() {
   try {
     const user = await requireCanBrowse();
+    await pruneOldReadNotifications(user.id).catch(() => undefined);
     const where: Prisma.NotificationWhereInput = {
       userId: user.id,
       AND: [
@@ -20,6 +22,10 @@ export async function GET() {
             {
               type: { in: ["MATCH", "INVENTORY_POSSIBLE_MATCH"] },
               foundItem: { is: { deletedAt: null, status: "ACTIVE", moderation: "APPROVED" } },
+            },
+            {
+              type: "INVENTORY_POSSIBLE_MATCH",
+              lostItem: { is: { userId: user.id, deletedAt: null, status: "ACTIVE" } },
             },
           ],
         },
@@ -140,7 +146,14 @@ export async function PATCH(request: Request) {
     const user = await requireCanBrowse();
     const parsed = readSchema.safeParse(await request.json());
     if (!parsed.success) return Response.json({ message: "Choose a notification to mark as read." }, { status: 400 });
-    const updated = await prisma.notification.updateMany({ where: { id: parsed.data.id, userId: user.id, readAt: null }, data: { readAt: new Date() } });
+    const updated = await prisma.$transaction(async (tx) => {
+      const result = await tx.notification.updateMany({
+        where: { id: parsed.data.id, userId: user.id, readAt: null },
+        data: { readAt: new Date() },
+      });
+      await pruneOldReadNotifications(user.id, tx);
+      return result;
+    });
     if (!updated.count) {
       const owned = await prisma.notification.findFirst({ where: { id: parsed.data.id, userId: user.id }, select: { id: true } });
       if (!owned) return Response.json({ message: "Notification not found." }, { status: 404 });

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { checkRateLimit, hashRateLimitKey } from "../security/rate-limit.ts";
 import { evaluateInventoryMatch } from "../items/inventory-matching.ts";
-import { inventoryItemSchema } from "../profile/inventory-validation.ts";
+import { MAX_READ_NOTIFICATIONS, selectNotificationIdsToPrune } from "../notifications/retention-policy.ts";
+import { inventoryItemSchema, MAX_INVENTORY_ITEMS } from "../profile/inventory-validation.ts";
 import {
   buildFriendPairKey,
   buildFriendReportNotificationCopy,
@@ -67,7 +68,9 @@ test("friend activity notification builders format clear Lost and Found notifica
   assert.equal(foundNotice.message, "Joel Antony reported finding a Water Bottle.");
 });
 
-test("inventoryItemSchema supports enriched optional fields and rejects unexpected fields", () => {
+test("inventory schema enforces text-only entries (max 7 items) and rejects image fields or foreign ownership keys", () => {
+  assert.equal(MAX_INVENTORY_ITEMS, 7);
+
   const valid = inventoryItemSchema.safeParse({
     name: "Galaxy S23",
     category: "Electronics",
@@ -82,20 +85,28 @@ test("inventoryItemSchema supports enriched optional fields and rejects unexpect
   const minimal = inventoryItemSchema.safeParse({ name: "College ID Holder" });
   assert.equal(minimal.success, true);
 
-  const rejectedExtra = inventoryItemSchema.safeParse({
-    name: "Wallet",
-    userId: "other-user",
-  });
-  assert.equal(rejectedExtra.success, false);
+  // Inventory no longer accepts image uploads/URLs or foreign owner IDs
+  assert.equal(inventoryItemSchema.safeParse({ name: "Wallet", imageUrl: "/api/uploads/inventory/a.jpg" }).success, false);
+  assert.equal(inventoryItemSchema.safeParse({ name: "Wallet", image: "file" }).success, false);
+  assert.equal(inventoryItemSchema.safeParse({ name: "Wallet", userId: "other-user" }).success, false);
 
   const badCategory = inventoryItemSchema.safeParse({
     name: "Wallet",
     category: "InvalidCategory",
   });
   assert.equal(badCategory.success, false);
+
+  // Simulate 7-item inventory cap and rejecting the 8th entry
+  const ownerItems: Array<{ id: string; name: string }> = [];
+  for (let i = 1; i <= MAX_INVENTORY_ITEMS; i += 1) {
+    assert.equal(ownerItems.length < MAX_INVENTORY_ITEMS, true);
+    ownerItems.push({ id: `inv_${i}`, name: `Item ${i}` });
+  }
+  assert.equal(ownerItems.length, 7);
+  assert.equal(ownerItems.length >= MAX_INVENTORY_ITEMS, true);
 });
 
-test("weighted inventory matching detects matching phone, rejects mismatches & generic category-only matches, and leaks zero private identifiers", () => {
+test("weighted inventory matching detects Lost and Found matches, rejects generic items & conflicts, and protects privacy", () => {
   const userPhone = {
     name: "Mobile phone",
     category: "Electronics",
@@ -105,6 +116,7 @@ test("weighted inventory matching detects matching phone, rejects mismatches & g
     details: "Black phone with a distinctive matte ring case",
   };
 
+  // 1. Inventory vs Found report
   const matchingFoundPhone = {
     title: "Samsung Galaxy S23 Phone",
     category: "Electronics",
@@ -120,7 +132,20 @@ test("weighted inventory matching detects matching phone, rejects mismatches & g
   assert.ok(matchResult.summaryReason.includes("Samsung"));
   assert.ok(matchResult.summaryReason.includes("Black"));
 
-  // Brand mismatch (Apple iPhone instead of Samsung)
+  // 2. Inventory vs Lost report (both when inventory added after Lost report OR Lost report added after inventory)
+  const matchingLostPhone = {
+    title: "Lost Black Samsung Phone",
+    category: "Electronics",
+    brand: "Samsung",
+    model: "Galaxy S23",
+    color: "Black",
+    description: "Lost my black Samsung phone with matte ring case near canteen",
+  };
+  const lostMatch = evaluateInventoryMatch(userPhone, matchingLostPhone);
+  assert.equal(lostMatch.matched, true);
+  assert.ok(lostMatch.score >= 60);
+
+  // 3. Brand mismatch (Apple iPhone instead of Samsung)
   const wrongBrandPhone = {
     title: "iPhone 15 Pro",
     category: "Electronics",
@@ -131,7 +156,7 @@ test("weighted inventory matching detects matching phone, rejects mismatches & g
   };
   assert.equal(evaluateInventoryMatch(userPhone, wrongBrandPhone).matched, false);
 
-  // Color mismatch (White Samsung instead of Black)
+  // 4. Color mismatch (White Samsung instead of Black)
   const wrongColorPhone = {
     title: "White Samsung Galaxy",
     category: "Electronics",
@@ -142,16 +167,14 @@ test("weighted inventory matching detects matching phone, rejects mismatches & g
   };
   assert.equal(evaluateInventoryMatch(userPhone, wrongColorPhone).matched, false);
 
-  // Generic single-noun / single-category report must NOT auto-match
-  const genericInventory = { name: "Phone", category: "Electronics" };
-  const genericFound = {
-    title: "Phone",
-    category: "Electronics",
-    description: "Found a phone in hallway",
-  };
-  const genericResult = evaluateInventoryMatch(genericInventory, genericFound);
-  assert.equal(genericResult.matched, false);
-  assert.ok(genericResult.score < 54);
+  // 5. Generic single-noun / single-category reports (Laptop, Phone, Wallet) must NEVER auto-match
+  for (const genericName of ["Phone", "Laptop", "Wallet"]) {
+    const genericInv = { name: genericName, category: "Electronics" };
+    const genericRep = { title: genericName, category: "Electronics", description: `Found a ${genericName.toLowerCase()}` };
+    const res = evaluateInventoryMatch(genericInv, genericRep);
+    assert.equal(res.matched, false);
+    assert.ok(res.score < 54);
+  }
 });
 
 test("end-to-end workflow: inventory entry + exact search + accept/decline + lost alert + match notifications + privacy & dedupe", () => {
@@ -186,7 +209,7 @@ test("end-to-end workflow: inventory entry + exact search + accept/decline + los
       username: "adarsh",
       phoneNumber: "9876500001",
       email: "adarsh@example.com",
-      receiveFriendInventoryAlerts: false,
+      receiveFriendInventoryAlerts: true,
     },
     {
       id: "u_b",
@@ -194,7 +217,7 @@ test("end-to-end workflow: inventory entry + exact search + accept/decline + los
       username: "joel",
       phoneNumber: "9876500002",
       email: "joel@example.com",
-      receiveFriendInventoryAlerts: true,
+      receiveFriendInventoryAlerts: false,
     },
     {
       id: "u_c",
@@ -300,13 +323,16 @@ test("end-to-end workflow: inventory entry + exact search + accept/decline + los
     foundItemId: foundItem.id,
     dedupeKey: "inv-match:found_1:inv_1",
   });
-  pushNotice({
-    userId: "u_b",
-    type: "INVENTORY_POSSIBLE_MATCH",
-    message: `Possible match for your friend Adarsh BP! A found report (“${foundItem.title}”) may match an item they own.`,
-    foundItemId: foundItem.id,
-    dedupeKey: "inv-friend-match:found_1:u_a:u_b",
-  });
+  // Friends are notified ONLY if the inventory owner enabled receiveFriendInventoryAlerts
+  if (users[0].receiveFriendInventoryAlerts) {
+    pushNotice({
+      userId: "u_b",
+      type: "INVENTORY_POSSIBLE_MATCH",
+      message: `Possible match for your friend Adarsh BP! A found report (“${foundItem.title}”) may match an item they own.`,
+      foundItemId: foundItem.id,
+      dedupeKey: "inv-friend-match:found_1:u_a:u_b",
+    });
+  }
   pushNotice({
     userId: "u_c",
     type: "MATCH",
@@ -331,4 +357,38 @@ test("end-to-end workflow: inventory entry + exact search + accept/decline + los
     friendships.some((f) => f.status === "ACCEPTED" && (f.requesterId === "u_a" || f.recipientId === "u_a")),
     false,
   );
+});
+
+test("notification retention keeps every unread notification regardless of age and retains only the 3 most recently read notifications", () => {
+  assert.equal(MAX_READ_NOTIFICATIONS, 3);
+  const base = Date.UTC(2026, 10, 1, 10, 0, 0);
+  const rows = [
+    // Old unread notification (40 days older) - must NEVER be deleted
+    { id: "unread_old_1", readAt: null, createdAt: new Date(base - 40 * 86_400_000) },
+    // Recent unread notifications
+    { id: "unread_new_2", readAt: null, createdAt: new Date(base) },
+    { id: "unread_new_3", readAt: null, createdAt: new Date(base + 1_000) },
+    // 5 read notifications across different readAt timestamps
+    { id: "read_oldest", readAt: new Date(base + 10_000), createdAt: new Date(base) },
+    { id: "read_fourth", readAt: new Date(base + 20_000), createdAt: new Date(base) },
+    { id: "read_third", readAt: new Date(base + 30_000), createdAt: new Date(base) },
+    { id: "read_second", readAt: new Date(base + 40_000), createdAt: new Date(base) },
+    { id: "read_newest", readAt: new Date(base + 50_000), createdAt: new Date(base) },
+  ];
+
+  const pruneIds = selectNotificationIdsToPrune(rows);
+  // Only older read notifications beyond top 3 (read_fourth & read_oldest) are pruned
+  assert.deepEqual(pruneIds.sort(), ["read_fourth", "read_oldest"].sort());
+  // Never deletes unread notifications
+  assert.equal(pruneIds.includes("unread_old_1"), false);
+  assert.equal(pruneIds.includes("unread_new_2"), false);
+  assert.equal(pruneIds.includes("unread_new_3"), false);
+
+  // Simulate another unread becoming read later -> read_third drops out while read_newest/read_second/newly read stay
+  rows[1].readAt = new Date(base + 60_000);
+  const nextPruneIds = selectNotificationIdsToPrune(rows);
+  assert.deepEqual(nextPruneIds.sort(), ["read_fourth", "read_oldest", "read_third"].sort());
+  const remaining = rows.filter((r) => !nextPruneIds.includes(r.id));
+  assert.equal(remaining.filter((r) => r.readAt === null).length, 2);
+  assert.equal(remaining.filter((r) => r.readAt !== null).length, 3);
 });

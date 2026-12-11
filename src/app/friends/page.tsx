@@ -33,6 +33,7 @@ export default async function FriendsPage() {
           OR: [
             { type: { not: "INVENTORY_POSSIBLE_MATCH" } },
             { foundItem: { is: { deletedAt: null, status: "ACTIVE", moderation: "APPROVED" } } },
+            { lostItem: { is: { userId: user.id, deletedAt: null, status: "ACTIVE" } } },
           ],
         },
         {

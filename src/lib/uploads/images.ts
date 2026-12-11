@@ -5,7 +5,6 @@ import { s3Request } from "./s3.ts";
 
 export const IMAGE_LIMITS = {
   profile: 3 * 1024 * 1024,
-  inventory: 3 * 1024 * 1024,
   item: 5 * 1024 * 1024,
   foundItem: 4 * 1024 * 1024,
   lostItem: 3 * 1024 * 1024,
@@ -71,7 +70,7 @@ export async function validateImage(file: File, maxBytes: number) {
   return { bytes, mimeType, extension: format.extension };
 }
 
-export async function storeImage(scope: "profiles" | "items" | "inventory", file: File, maxBytes: number) {
+export async function storeImage(scope: "profiles" | "items", file: File, maxBytes: number) {
   const { bytes, mimeType, extension } = await validateImage(file, maxBytes);
   const filename = `${randomUUID()}${extension}`;
   const driver = storageDriver();

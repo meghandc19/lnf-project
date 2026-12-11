@@ -393,10 +393,27 @@ export default function ProfileEditor({ user, inventory, canEdit, hasGoogleAuth 
         <form className="profile-card" onSubmit={saveProfile}>
         <div className="profile-preview">
           <button className="profile-avatar-edit" type="button" disabled={!canEdit} onClick={() => setPhotoActionsOpen((open) => !open)} aria-expanded={photoActionsOpen} aria-label="Edit profile photo">
-            {image ? <Image src={image} width={92} height={92} alt="Profile photo" unoptimized referrerPolicy="no-referrer" /> : <span aria-hidden="true">{name.slice(0, 1).toUpperCase() || "R"}</span>}
+            {image ? <Image src={image} width={84} height={84} alt="Profile photo" unoptimized referrerPolicy="no-referrer" /> : <span aria-hidden="true">{name.slice(0, 1).toUpperCase() || "R"}</span>}
             <span className="profile-avatar-pencil" aria-hidden="true">✎</span>
           </button>
-          <div><strong>Profile photo</strong><p>Profile photos are public. Remove location metadata before uploading.</p></div>
+          <div className="profile-preview-copy">
+            <strong>{name || user.name}</strong>
+            <div className="profile-preview-meta">
+              <span>{user.username ? `@${user.username}` : "No username yet"}</span>
+              <span>{phoneNumber ? `${phoneNumber}${phoneVerified ? " · Verified" : ""}` : "Phone not verified"}</span>
+            </div>
+            <p>Profile photos are public. Remove location metadata before uploading.</p>
+          </div>
+          {canEdit && (
+            <button
+              type="button"
+              className="button button-outline button-small profile-edit-toggle"
+              aria-expanded={photoActionsOpen}
+              onClick={() => setPhotoActionsOpen((open) => !open)}
+            >
+              {photoActionsOpen ? "Done" : "Edit photo"}
+            </button>
+          )}
         </div>
         {canEdit && photoActionsOpen && <div className="profile-photo-actions">
           <label className="button button-outline profile-photo-change">{uploading ? "Uploading photo…" : "Change photo"}<input type="file" accept="image/*" className="visually-hidden" disabled={uploading} onChange={(event) => { selectPhotoForCrop(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>
@@ -452,8 +469,8 @@ export default function ProfileEditor({ user, inventory, canEdit, hasGoogleAuth 
       </form>}
       <InventoryManager initialItems={inventory} canEdit={canEdit} />
       <FriendManager canEdit={canEdit} />
-      <section className="profile-card" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
-        <div><strong>Sign out</strong><p style={{ margin: "2px 0 0", fontSize: "12px", color: "var(--muted)" }}>Log out of REVOK on this device.</p></div>
+      <section className="profile-card profile-signout-card">
+        <div><strong>Sign out</strong><p>Log out of REVOK on this device.</p></div>
         <LogoutButton />
       </section>
       </div>

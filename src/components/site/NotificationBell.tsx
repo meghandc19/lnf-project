@@ -31,7 +31,14 @@ function noticeMark(type: string) {
 }
 
 function destination(notice: Notice) {
-  if ((notice.type === "MATCH" || notice.type === "INVENTORY_POSSIBLE_MATCH") && notice.foundItemId) {
+  if (notice.type === "INVENTORY_POSSIBLE_MATCH") {
+    if (notice.foundItemId) return `/items/found/${encodeURIComponent(notice.foundItemId)}`;
+    if (notice.lostItemId) {
+      return notice.canOpenReport === false ? "/dashboard?view=lost" : `/items/lost/${encodeURIComponent(notice.lostItemId)}`;
+    }
+    return "/profile#inventory-title";
+  }
+  if (notice.type === "MATCH" && notice.foundItemId) {
     return `/items/found/${encodeURIComponent(notice.foundItemId)}`;
   }
   if (notice.type === "FRIEND_REPORT" || notice.type === "FRIEND_LOST_REPORT" || notice.type === "FRIEND_FOUND_REPORT") {
@@ -133,7 +140,22 @@ export default function NotificationBell() {
       {unreadCount > 0 && <span className="notification-count">{unreadCount > 99 ? "99+" : unreadCount}</span>}
     </button>
     {open && <section className="notification-popover" role="dialog" aria-label="Recent notifications">
-      <div className="notification-popover-heading"><strong>Notifications</strong><span>{unreadCount ? `${unreadCount} unread` : "All caught up"}</span></div>
+      <div className="notification-popover-heading">
+        <div>
+          <strong>Notifications</strong>
+          <span>{unreadCount ? `${unreadCount} unread` : "All caught up"}</span>
+        </div>
+        <button
+          type="button"
+          className="popover-close-btn"
+          aria-label="Close notifications"
+          onClick={() => setOpen(false)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
       {error && <p className="notification-empty" role="status">{error}</p>}{initialLoading && !items.length ? <p className="notification-empty" role="status">Loading notifications…</p> : items.length ? <ul className="notification-list">{items.map((notice) => <li className={`notification-entry-row${["FRIEND_REPORT", "FRIEND_LOST_REPORT", "FRIEND_FOUND_REPORT", "INVENTORY_POSSIBLE_MATCH"].includes(notice.type) ? " notification-entry-priority" : ""}${notice.readAt ? "" : " is-unread"}`} key={notice.id}>
         <button type="button" className={`notification-entry${notice.readAt ? "" : " is-unread"}`} onClick={() => void openNotice(notice)}>
           <span className="notification-entry-mark" aria-hidden="true">{noticeMark(notice.type)}</span>

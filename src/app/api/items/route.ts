@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { analyzeItemReport } from "@/lib/ai/analysis";
 import { buildFriendReportNotificationCopy } from "@/lib/friends/validation";
+import { compareSubmittedFoundReportWithLostAndInventory, notifyMatchesForSubmittedLostItem } from "@/lib/items/inventory-notifications";
 import { requirePhoneVerified } from "@/lib/auth/guards";
 import { handleApiError } from "@/lib/api/handle-error";
 import { reportSchema } from "@/lib/items/report-validation";
@@ -224,6 +225,15 @@ export async function POST(request: Request) {
         await analyzeItemReport({ type: parsed.data.type, itemId: created.id });
       } catch {
         // Non-blocking AI analysis; failures must never affect item submission.
+      }
+      try {
+        if (parsed.data.type === "LOST") {
+          await notifyMatchesForSubmittedLostItem(created.id);
+        } else {
+          await compareSubmittedFoundReportWithLostAndInventory(created.id);
+        }
+      } catch {
+        // Non-blocking matching; failures must never affect item submission.
       }
     });
 

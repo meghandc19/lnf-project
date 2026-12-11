@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { handleApiError } from "@/lib/api/handle-error";
 import { requirePhoneVerified } from "@/lib/auth/guards";
+import { pruneOldReadNotifications } from "@/lib/notifications/retention";
 import { prisma } from "@/lib/prisma";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
 import { checkRateLimit, hashRateLimitKey, rateLimitResponse } from "@/lib/security/rate-limit";
@@ -29,6 +30,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ fr
         await tx.notification.create({ data: { userId: friendship.requesterId, type: "FRIEND_REQUEST_ACCEPTED", title: "Friend request accepted", message: `${user.name}${user.username ? ` (@${user.username})` : ""} accepted your friend request.`, friendshipId: friendship.id, dedupeKey: `friend-accepted:${friendship.id}:${Date.now()}` } });
       }
       await tx.notification.updateMany({ where: { friendshipId: friendship.id, type: "FRIEND_REQUEST", readAt: null }, data: { readAt: new Date() } });
+      await pruneOldReadNotifications(user.id, tx);
       return true;
     });
     if (!changed) return Response.json({ message: "This friend request has already changed." }, { status: 409 });

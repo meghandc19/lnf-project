@@ -240,7 +240,7 @@ export async function getRecommendedMatchesForUser(userId: string): Promise<Reco
     prisma.inventoryItem.findMany({
       where: { userId },
       orderBy: { createdAt: "desc" },
-      take: 10,
+      take: 20,
       select: { id: true, name: true, brand: true, color: true },
     }),
     prisma.match.findMany({

@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { ITEM_CATEGORIES } from "../items/categories.ts";
 
+export const MAX_INVENTORY_ITEMS = 7;
+
 export const inventoryItemSchema = z.object({
   name: z.string().trim().min(2).max(100),
   category: z.union([z.enum(ITEM_CATEGORIES), z.literal("")]).optional().nullable(),

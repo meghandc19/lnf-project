@@ -21,7 +21,7 @@ ACTUAL REVOK FEATURES & ROUTES:
    - Edit display name, short bio ("About you"), and upload/crop/remove profile photo.
    - View permanent username (@username).
    - Add/verify/change Indian mobile number using the 4-digit MSG91 OTP widget.
-   - Add or change password, manage personal "My Inventory" items (up to 10 private belongings matched against newly approved found items), and manage Friends.
+   - Add or change password, manage personal "My Inventory" items (up to 7 private text-only belongings matched against Lost and approved Found items), and manage Friends.
 3. Reporting Items (/report/lost and /report/found):
    - Report Lost requires: item name (3-100 chars), category, color (required for lost items), description (min 10 chars), last-seen public location, date/time lost (can mark approximate), optional up to 3 photos (<=3 MB each), optional private ownership detail.
    - Report Found requires: up to 3 optional camera/device photos (<4 MB each), item name, category, found date/time, description (min 10 chars), found location, optional more location details, custody choice ("Keep it with me" OR "Give it to a Safe-Keeper"), and optional private identifying detail.

@@ -310,9 +310,10 @@ export default function FriendManager({
             onChange={(e) => void toggleInventoryAlerts(e.target.checked)}
           />
           <span>
-            <strong>Receive friend inventory-match alerts</strong>
+            <strong>Allow friends to receive my inventory-match alerts</strong>
             <small>
-              Get a minimal alert if a newly found item may match a friend&apos;s saved inventory item so you can notify them.
+              When enabled, your accepted friends receive a minimal alert if an approved found item may match something in
+              your inventory so they can notify you right away. Serial numbers stay private.
             </small>
           </span>
         </label>

@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import { useState, type FormEvent } from "react";
 import { ITEM_CATEGORIES } from "@/lib/items/categories";
+import { MAX_INVENTORY_ITEMS } from "@/lib/profile/inventory-validation";
 
 export type InventoryEntry = {
   id: string;
@@ -13,7 +13,6 @@ export type InventoryEntry = {
   color: string | null;
   details?: string | null;
   privateIdentifier?: string | null;
-  imageUrl?: string | null;
 };
 
 export default function InventoryManager({
@@ -33,8 +32,6 @@ export default function InventoryManager({
   const [color, setColor] = useState("");
   const [details, setDetails] = useState("");
   const [privateIdentifier, setPrivateIdentifier] = useState("");
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [removeImage, setRemoveImage] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -48,8 +45,6 @@ export default function InventoryManager({
     setColor("");
     setDetails("");
     setPrivateIdentifier("");
-    setPhotoFile(null);
-    setRemoveImage(false);
     setMessage("");
   }
 
@@ -62,8 +57,6 @@ export default function InventoryManager({
     setColor(item.color ?? "");
     setDetails(item.details ?? "");
     setPrivateIdentifier(item.privateIdentifier ?? "");
-    setPhotoFile(null);
-    setRemoveImage(false);
     setMessage("");
   }
 
@@ -78,34 +71,19 @@ export default function InventoryManager({
         : "/api/account/inventory";
       const method = editing ? "PATCH" : "POST";
 
-      let response: Response;
-      if (photoFile || removeImage) {
-        const form = new FormData();
-        form.set("name", name);
-        if (category) form.set("category", category);
-        if (brand) form.set("brand", brand);
-        if (model) form.set("model", model);
-        if (color) form.set("color", color);
-        if (details) form.set("details", details);
-        if (privateIdentifier) form.set("privateIdentifier", privateIdentifier);
-        if (photoFile) form.set("image", photoFile);
-        if (removeImage) form.set("removeImage", "true");
-        response = await fetch(endpoint, { method, body: form });
-      } else {
-        response = await fetch(endpoint, {
-          method,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name,
-            category: category || null,
-            brand: brand || null,
-            model: model || null,
-            color: color || null,
-            details: details || null,
-            privateIdentifier: privateIdentifier || null,
-          }),
-        });
-      }
+      const response = await fetch(endpoint, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          category: category || null,
+          brand: brand || null,
+          model: model || null,
+          color: color || null,
+          details: details || null,
+          privateIdentifier: privateIdentifier || null,
+        }),
+      });
 
       const result = await response.json();
       if (!response.ok) {
@@ -147,7 +125,7 @@ export default function InventoryManager({
     }
   }
 
-  const editingItem = editing ? items.find((i) => i.id === editing) : null;
+  const atLimit = items.length >= MAX_INVENTORY_ITEMS;
 
   return (
     <section className="profile-card inventory-card" aria-labelledby="inventory-title">
@@ -156,11 +134,12 @@ export default function InventoryManager({
           <p className="eyebrow">Private to your account</p>
           <h2 id="inventory-title">My Personal Inventory</h2>
         </div>
-        <span className="inventory-count">{items.length} / 10 items</span>
+        <span className="inventory-count">{items.length} / {MAX_INVENTORY_ITEMS} items</span>
       </div>
       <p className="inventory-intro">
-        Save belongings you own (phone, laptop, wallet, keys, headphones). If a matching found report is approved,
-        REVOK notifies you privately — your serial numbers, photos, and full list stay hidden from others.
+        Save up to {MAX_INVENTORY_ITEMS} text entries for belongings you own (phone, laptop, wallet, keys, headphones).
+        REVOK checks new Lost &amp; Found reports automatically and notifies you privately if a match is found — your
+        serial details and list stay hidden from others.
       </p>
 
       {items.length ? (
@@ -168,21 +147,11 @@ export default function InventoryManager({
           {items.map((item) => (
             <li className="inventory-row" key={item.id}>
               <div className="inventory-item-main">
-                {item.imageUrl && (
-                  <Image
-                    className="inventory-thumb"
-                    src={item.imageUrl}
-                    width={52}
-                    height={52}
-                    alt={item.name}
-                    unoptimized
-                  />
-                )}
                 <div>
                   <strong>{item.name}</strong>
                   <span>
                     {[item.category, item.brand, item.model, item.color].filter(Boolean).join(" · ") ||
-                      "No category, brand, or color added"}
+                      "No category, brand, model, or colour added"}
                   </span>
                   {item.details && <small className="inventory-details-line">{item.details}</small>}
                   {item.privateIdentifier && (
@@ -215,7 +184,7 @@ export default function InventoryManager({
         <p className="inventory-empty">No personal belongings saved yet.</p>
       )}
 
-      {canEdit && items.length < 10 && editing === null && (
+      {canEdit && !atLimit && editing === null && (
         <button
           className="button button-outline inventory-add"
           type="button"
@@ -228,8 +197,10 @@ export default function InventoryManager({
         </button>
       )}
 
-      {canEdit && items.length >= 10 && editing === null && (
-        <p className="inventory-limit">Your inventory is full (10/10). Delete an item to make room.</p>
+      {canEdit && atLimit && editing === null && (
+        <p className="inventory-limit">
+          Your inventory is full ({items.length}/{MAX_INVENTORY_ITEMS}). Delete an item to make room.
+        </p>
       )}
 
       {canEdit && editing !== null && (
@@ -280,7 +251,7 @@ export default function InventoryManager({
               />
             </label>
             <label className="auth-field">
-              Color <small>(optional)</small>
+              Colour <small>(optional)</small>
               <input
                 value={color}
                 onChange={(event) => setColor(event.target.value)}
@@ -291,7 +262,7 @@ export default function InventoryManager({
           </div>
 
           <label className="auth-field">
-            Distinguishing characteristics <small>(optional)</small>
+            Distinguishing details <small>(optional)</small>
             <textarea
               rows={2}
               value={details}
@@ -302,7 +273,7 @@ export default function InventoryManager({
           </label>
 
           <label className="auth-field">
-            Private serial / identifying detail <small>(optional, strictly private)</small>
+            Private identifier <small>(optional, strictly private)</small>
             <input
               value={privateIdentifier}
               onChange={(event) => setPrivateIdentifier(event.target.value)}
@@ -310,29 +281,6 @@ export default function InventoryManager({
               placeholder="Serial number, last 4 digits, private owner marker (never shared)"
             />
           </label>
-
-          <label className="auth-field">
-            Photograph <small>(optional, private, max 3 MB)</small>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(e) => {
-                setPhotoFile(e.target.files?.[0] ?? null);
-                setRemoveImage(false);
-              }}
-            />
-          </label>
-
-          {editingItem?.imageUrl && !photoFile && (
-            <label className="friend-alert-pref">
-              <input
-                type="checkbox"
-                checked={removeImage}
-                onChange={(e) => setRemoveImage(e.target.checked)}
-              />
-              <span>Remove current private photo</span>
-            </label>
-          )}
 
           {message && (
             <p className="auth-message" role="alert">
@@ -351,7 +299,7 @@ export default function InventoryManager({
         </form>
       )}
 
-      {!editing && message && (
+      {editing === null && message && (
         <p className="auth-message" role="alert">
           {message}
         </p>

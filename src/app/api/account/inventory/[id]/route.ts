@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { inventoryItemSchema } from "@/lib/profile/inventory-validation";
 import { checkRateLimit, hashRateLimitKey, rateLimitResponse } from "@/lib/security/rate-limit";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
-import { IMAGE_LIMITS, removeStoredImage, storeImage } from "@/lib/uploads/images";
+import { removeStoredImage } from "@/lib/uploads/images";
 
 export const runtime = "nodejs";
 type RouteContext = { params: Promise<{ id: string }> };
@@ -22,11 +22,9 @@ const inventorySelect = {
   color: true,
   details: true,
   privateIdentifier: true,
-  imageUrl: true,
 } as const;
 
 export async function PATCH(request: Request, { params }: RouteContext) {
-  let newlyStoredKey: string | null = null;
   try {
     if (!isSameOriginRequest(request)) {
       return Response.json({ message: "This inventory request is not allowed." }, { status: 403 });
@@ -36,36 +34,18 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     if (!limit.allowed) return rateLimitResponse(limit.retryAfterMs);
 
     const contentType = request.headers.get("content-type") ?? "";
-    let payloadRaw: Record<string, unknown>;
-    let photoFile: File | null = null;
-    let removePhoto = false;
-
-    if (contentType.includes("multipart/form-data")) {
-      const form = await request.formData();
-      const maybeFile = form.get("image");
-      if (maybeFile instanceof File && maybeFile.size > 0) photoFile = maybeFile;
-      removePhoto = form.get("removeImage") === "true";
-      payloadRaw = {
-        name: form.get("name"),
-        category: form.get("category") || undefined,
-        brand: form.get("brand") || undefined,
-        model: form.get("model") || undefined,
-        color: form.get("color") || undefined,
-        details: form.get("details") || undefined,
-        privateIdentifier: form.get("privateIdentifier") || undefined,
-      };
-    } else {
-      const json = await request.json();
-      removePhoto = Boolean(json?.removeImage);
-      const rest = { ...(json ?? {}) };
-      delete rest.removeImage;
-      payloadRaw = rest;
+    if (!contentType.includes("application/json")) {
+      return Response.json(
+        { message: "Personal inventory entries are text-only and do not accept image uploads." },
+        { status: 400 },
+      );
     }
 
+    const payloadRaw = await request.json().catch(() => null);
     const parsed = inventoryItemSchema.safeParse(payloadRaw);
     if (!parsed.success) {
       return Response.json(
-        { message: "Check the item name (2–100 chars) and optional fields, then try again." },
+        { message: "Check the item name (2–100 chars) and optional text fields, then try again." },
         { status: 400 },
       );
     }
@@ -78,7 +58,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 
     const owned = await prisma.inventoryItem.findFirst({
       where: { id, userId: user.id },
-      select: { id: true, imageStorageKey: true },
+      select: { id: true },
     });
     if (!owned) {
       return Response.json({ message: "Inventory item not found." }, { status: 404 });
@@ -92,19 +72,6 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       return Response.json({ message: "You already have this item in your inventory." }, { status: 409 });
     }
 
-    let nextImageData: { imageUrl?: string | null; imageStorageKey?: string | null; imageMimeType?: string | null } = {};
-    if (photoFile) {
-      const saved = await storeImage("inventory", photoFile, IMAGE_LIMITS.inventory);
-      newlyStoredKey = saved.storageKey;
-      nextImageData = {
-        imageUrl: saved.url,
-        imageStorageKey: saved.storageKey,
-        imageMimeType: saved.mimeType,
-      };
-    } else if (removePhoto) {
-      nextImageData = { imageUrl: null, imageStorageKey: null, imageMimeType: null };
-    }
-
     const updated = await prisma.inventoryItem.updateMany({
       where: { id, userId: user.id },
       data: {
@@ -116,16 +83,10 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         color: parsed.data.color || null,
         details: parsed.data.details || null,
         privateIdentifier: parsed.data.privateIdentifier || null,
-        ...nextImageData,
       },
     });
     if (!updated.count) {
-      if (newlyStoredKey) await removeStoredImage(newlyStoredKey).catch(() => undefined);
       return Response.json({ message: "Inventory item not found." }, { status: 404 });
-    }
-
-    if ((newlyStoredKey || removePhoto) && owned.imageStorageKey) {
-      await removeStoredImage(owned.imageStorageKey).catch(() => undefined);
     }
 
     const item = await prisma.inventoryItem.findUnique({ where: { id }, select: inventorySelect });
@@ -140,10 +101,6 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 
     return Response.json({ item });
   } catch (error) {
-    if (newlyStoredKey) await removeStoredImage(newlyStoredKey).catch(() => undefined);
-    if (error instanceof Error && ["Use a JPEG", "Use a supported", "Image size exceeded", "The selected photo", "This file"].some((p) => error.message.startsWith(p))) {
-      return Response.json({ message: error.message }, { status: 400 });
-    }
     if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
       return Response.json({ message: "You already have this item in your inventory." }, { status: 409 });
     }
