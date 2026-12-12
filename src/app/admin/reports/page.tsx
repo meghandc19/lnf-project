@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth/authorization";
 import { prisma } from "@/lib/prisma";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
+import AdminDeleteReportButton from "@/components/admin/AdminDeleteReportButton";
 import ItemReviewControls from "@/components/admin/ItemReviewControls";
 import ReportSubmitterControls from "@/components/admin/ReportSubmitterControls";
 import AdminReportList from "@/components/admin/AdminReportList";
@@ -39,6 +40,7 @@ export default async function AdminReportsPage({ searchParams }: { searchParams?
     {reports.length ? <div className="admin-review-list">{reports.map((report) => <article className="admin-review-card" key={`${report.type}-${report.id}`}>
       <div><span className="report-kind">{report.type === "LOST" ? "Lost" : "Found"} · {report.moderation === "FLAGGED" ? "Flagged" : report.moderation === "APPROVED" ? "Approved" : report.moderation === "BLOCKED" ? "Rejected" : "Pending"}</span><h2>{report.title}</h2><p className="eyebrow">{report.category.name}{report.brand ? ` · ${report.brand}` : ""}{report.color ? ` · ${report.color}` : ""}</p><p>{report.description}</p><p><strong>{report.location}</strong> · {report.occurredAt.toLocaleDateString()}</p>{report.identifyingMarks && <p>Visible marks: {report.identifyingMarks}</p>}<small>Submitted {report.createdAt.toLocaleString()}</small><ReportSubmitterControls user={report.user} actorRole={admin.role} />{report.images.length > 0 && <div className="admin-review-images">{report.images.map((photo, index) => <Image key={photo.id} src={photo.url} width={220} height={150} alt={`${report.title} review photo ${index + 1}`} unoptimized />)}</div>}</div>
       {mode === "pending" && report.moderation !== "APPROVED" && <ItemReviewControls id={report.id} type={report.type} />}
+      <AdminDeleteReportButton id={report.id} type={report.type} title={report.title} />
     </article>)}</div> : <section className="empty-state"><p className="eyebrow">Queue clear</p><h2>{mode === "pending" ? "No pending item reports need review." : "No reports match this filter."}</h2><p>{mode === "pending" ? "New and flagged reports will appear here." : "Try another report filter."}</p></section>}
     </>}
   </main><SiteFooter /></div>;

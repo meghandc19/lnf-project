@@ -1,4 +1,5 @@
 import Image from "next/image";
+import AdminDeleteReportButton from "@/components/admin/AdminDeleteReportButton";
 import ItemReviewControls from "@/components/admin/ItemReviewControls";
 import ReportSubmitterControls from "@/components/admin/ReportSubmitterControls";
 
@@ -34,6 +35,7 @@ export default function AdminReportList({ reports, actorRole, pendingOnly, type 
       <ReportSubmitterControls user={report.user} actorRole={actorRole} />
       {report.images.length > 0 && <div className="admin-review-images">{report.images.map((photo, index) => <Image key={photo.id} src={photo.url} width={220} height={150} alt={`${report.title} review photo ${index + 1}`} unoptimized />)}</div>}
       {pendingOnly && report.moderation !== "APPROVED" && <ItemReviewControls id={report.id} type={type} />}
+      <AdminDeleteReportButton id={report.id} type={type} title={report.title} />
     </div>
   </details>)}</div>;
 }
