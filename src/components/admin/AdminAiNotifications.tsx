@@ -33,6 +33,9 @@ type AiObservationItem = {
   duplicateMatches: CandidateMatch[] | null;
   modelUsed: string | null;
   errorMessage: string | null;
+  confidenceScore: number | null;
+  autoApproved: boolean;
+  decisionReason: string | null;
   reviewedByAdmin: boolean;
   analyzedAt: string;
   user: {
@@ -85,7 +88,9 @@ export default function AdminAiNotifications() {
   const [items, setItems] = useState<AiObservationItem[]>([]);
   const [totalUnreviewed, setTotalUnreviewed] = useState(0);
   const [attentionCount, setAttentionCount] = useState(0);
-  const [filter, setFilter] = useState<"all" | "unreviewed" | "warnings" | "failed">("all");
+  const [threshold, setThreshold] = useState<number>(80);
+  const [savingThreshold, setSavingThreshold] = useState(false);
+  const [filter, setFilter] = useState<"all" | "unreviewed" | "auto_approved" | "warnings" | "failed">("all");
   const [targetType, setTargetType] = useState<string>("ALL");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -111,6 +116,7 @@ export default function AdminAiNotifications() {
       setItems(data.items ?? []);
       setTotalUnreviewed(data.totalUnreviewed ?? 0);
       setAttentionCount(data.attentionCount ?? 0);
+      if (typeof data.threshold === "number") setThreshold(data.threshold);
     } catch {
       setNotice("Could not reach REVOK server to load AI notifications.");
     } finally {
@@ -130,6 +136,7 @@ export default function AdminAiNotifications() {
         setItems(data.items ?? []);
         setTotalUnreviewed(data.totalUnreviewed ?? 0);
         setAttentionCount(data.attentionCount ?? 0);
+        if (typeof data.threshold === "number") setThreshold(data.threshold);
       })
       .catch(() => {
         if (active) setNotice("Could not reach REVOK server to load AI notifications.");
@@ -167,6 +174,30 @@ export default function AdminAiNotifications() {
     }
   }
 
+  async function saveThreshold() {
+    const clamped = Math.round(Math.max(50, Math.min(100, Number(threshold) || 80)));
+    setSavingThreshold(true);
+    setNotice("");
+    try {
+      const res = await fetch("/api/admin/ai-notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set_threshold", threshold: clamped }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNotice(data.message ?? "Could not update auto-approval threshold.");
+        return;
+      }
+      setThreshold(data.threshold ?? clamped);
+      setNotice(`ZORO smart approval threshold updated to ${data.threshold ?? clamped}%.`);
+    } catch {
+      setNotice("Network error while saving threshold.");
+    } finally {
+      setSavingThreshold(false);
+    }
+  }
+
   return (
     <section className="admin-content-panel zoro-admin-panel">
       <div className="admin-section-heading">
@@ -174,8 +205,9 @@ export default function AdminAiNotifications() {
           <p className="eyebrow">ZORO AI moderation intelligence</p>
           <h2>AI Notifications</h2>
           <p>
-            Advisory AI analysis of newly submitted Lost &amp; Found reports, attached images, messages, and flagged profile photos.
-            <strong> ZORO never auto-approves, rejects, bans, or changes roles</strong> — human admins make every decision.
+            ZORO evaluates new Lost &amp; Found report content safety with a 0–100% confidence score.
+            Clearly safe reports at or above the configured threshold can be auto-approved; uncertain, duplicate, or flagged reports remain in Admin review.
+            <strong> Admins always make final rejection or account restriction decisions.</strong>
           </p>
         </div>
         <div className="zoro-admin-stats">
@@ -190,6 +222,7 @@ export default function AdminAiNotifications() {
             [
               ["all", "All alerts"],
               ["unreviewed", "Unreviewed"],
+              ["auto_approved", "Auto-approved"],
               ["warnings", "Needs review / Suspicious"],
               ["failed", "Retry queue"],
             ] as const
@@ -206,6 +239,26 @@ export default function AdminAiNotifications() {
         </div>
 
         <div className="zoro-toolbar-right">
+          <label className="zoro-threshold-control">
+            <span>Auto-approve ≥</span>
+            <input
+              type="number"
+              min={50}
+              max={100}
+              value={threshold}
+              onChange={(e) => setThreshold(Number(e.target.value))}
+              aria-label="ZORO auto-approval confidence threshold percentage"
+            />
+            <span>%</span>
+            <button
+              type="button"
+              className="button button-outline"
+              disabled={savingThreshold}
+              onClick={() => void saveThreshold()}
+            >
+              {savingThreshold ? "Saving…" : "Save"}
+            </button>
+          </label>
           <select
             aria-label="Filter by target type"
             value={targetType}
@@ -264,10 +317,16 @@ export default function AdminAiNotifications() {
                   <div className="zoro-ai-badges">
                     <span className="report-kind">{targetTypeLabel(obs.targetType)}</span>
                     <span className={`zoro-badge zoro-badge-${badge.tone}`}>{badge.label}</span>
+                    {obs.confidenceScore !== null && (
+                      <span className="status-chip">Confidence: {obs.confidenceScore}%</span>
+                    )}
+                    {obs.autoApproved && (
+                      <span className="zoro-badge zoro-badge-green">Auto-approved by ZORO</span>
+                    )}
                     {obs.targetMeta?.moderation && (
                       <span className="status-chip">Moderation: {obs.targetMeta.moderation}</span>
                     )}
-                    {obs.reviewedByAdmin && <span className="status-chip">Reviewed by admin</span>}
+                    {obs.reviewedByAdmin && <span className="status-chip">Reviewed</span>}
                   </div>
                   <small>{dateFormatter.format(new Date(obs.analyzedAt))}</small>
                 </div>
@@ -306,6 +365,11 @@ export default function AdminAiNotifications() {
                     <p className="zoro-ai-summary">
                       <strong>Summary:</strong> {obs.summary}
                     </p>
+                    {obs.decisionReason && (
+                      <p className="zoro-ai-summary">
+                        <strong>Moderation reason:</strong> {obs.decisionReason}
+                      </p>
+                    )}
 
                     <div className="zoro-ai-signals">
                       {obs.textAnalysis && (

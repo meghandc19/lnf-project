@@ -3083,3 +3083,43 @@ body { background: var(--paper); color: var(--ink); font-family: var(--font-body
     grid-column: 1 / -1;
   }
 }
+
+.zoro-threshold-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  font-size: 12.5px;
+}
+
+.zoro-threshold-control input {
+  width: 58px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.zoro-matches-note {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+
+.claim-status-box {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.conversation-list-topline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+

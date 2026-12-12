@@ -63,6 +63,14 @@ function destination(notice: Notice) {
     if (id) return `/dashboard/reports/${type}/${encodeURIComponent(id)}/communications?thread=${encodeURIComponent(message.parentMessageId ?? message.id)}`;
   }
   if (notice.claimId) return `/claims/${encodeURIComponent(notice.claimId)}`;
+  if (notice.type === "MODERATION") {
+    if (notice.foundItemId) {
+      return notice.canOpenReport === false ? "/dashboard?view=found" : `/items/found/${encodeURIComponent(notice.foundItemId)}`;
+    }
+    if (notice.lostItemId) {
+      return notice.canOpenReport === false ? "/dashboard?view=lost" : `/items/lost/${encodeURIComponent(notice.lostItemId)}`;
+    }
+  }
   if (notice.type === "CLAIM" || notice.type === "MESSAGE") return "/dashboard/claims";
   return "/dashboard";
 }

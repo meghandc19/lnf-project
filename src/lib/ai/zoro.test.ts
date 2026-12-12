@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { z } from "zod";
 import {
+  clampAutoApproveThreshold,
   detectDeterministicMessageSignals,
+  detectDeterministicReportSafetySignals,
+  evaluateAutoApproval,
   normalizeReportAnalysis,
   type AiReportAnalysisPayload,
 } from "./analysis-rules.ts";
@@ -13,6 +16,7 @@ import {
   wrapUntrustedBlock,
 } from "./gemini.ts";
 import {
+  buildReportHref,
   formatIstNow,
   isClearlyOffTopic,
   resolveRelativeDateIst,
@@ -156,6 +160,8 @@ test("AI report normalization enforces uncertainty for AI-generated concerns and
   const cleanWithBackground: AiReportAnalysisPayload = {
     riskLevel: "LOOKS_OK",
     recommendation: "RECOMMEND_APPROVE",
+    safetyConfidence: 92,
+    decisionReason: "Clear genuine watch report with consistent description and photo.",
     textAnalysis: "Clear description of a black Casio watch found in the CS lab.",
     imageAnalysis: "Shows a black watch held in hand; background passersby incidental.",
     consistencyStatus: "CONSISTENT",
@@ -169,12 +175,36 @@ test("AI report normalization enforces uncertainty for AI-generated concerns and
   const cleanResult = normalizeReportAnalysis(cleanWithBackground, []);
   assert.equal(cleanResult.riskLevel, "LOOKS_OK");
   assert.equal(cleanResult.recommendation, "RECOMMEND_APPROVE");
+  assert.equal(cleanResult.confidenceScore, 92);
   assert.equal(cleanResult.descriptionMatch, true);
   assert.equal(cleanResult.indicators.warnings.length, 0);
+
+  const safeApprove = evaluateAutoApproval({
+    aiStatus: "COMPLETED",
+    normalized: cleanResult,
+    threshold: 80,
+  });
+  assert.equal(safeApprove.approve, true);
+
+  const belowThreshold = evaluateAutoApproval({
+    aiStatus: "COMPLETED",
+    normalized: cleanResult,
+    threshold: 95,
+  });
+  assert.equal(belowThreshold.approve, false);
+
+  const failedAi = evaluateAutoApproval({
+    aiStatus: "QUOTA_EXHAUSTED",
+    normalized: cleanResult,
+    threshold: 50,
+  });
+  assert.equal(failedAi.approve, false);
 
   const riskySynthetic: AiReportAnalysisPayload = {
     riskLevel: "LOOKS_OK", // even if raw was lenient, normalizer upgrades risk when concerns appear
     recommendation: "RECOMMEND_APPROVE",
+    safetyConfidence: 99,
+    decisionReason: "Looks fine",
     textAnalysis: "Laptop report",
     imageAnalysis: "Synthetic studio artifact patterns.",
     consistencyStatus: "MISMATCH",
@@ -190,11 +220,41 @@ test("AI report normalization enforces uncertainty for AI-generated concerns and
   ]);
   assert.equal(downgraded.riskLevel, "NEEDS_REVIEW");
   assert.equal(downgraded.recommendation, "NEEDS_HUMAN_REVIEW");
+  assert.ok(downgraded.confidenceScore <= 49);
   assert.equal(downgraded.aiGeneratedSuspected, true);
   assert.equal(downgraded.identityDocSuspected, true);
   assert.equal(downgraded.descriptionMatch, false);
   assert.ok(downgraded.indicators.warnings.some((w) => w.startsWith("Uncertain:")));
   assert.ok(downgraded.indicators.warnings.some((w) => w.includes("duplicate")));
+
+  const unsafeNeverAutoApproves = evaluateAutoApproval({
+    aiStatus: "COMPLETED",
+    normalized: downgraded,
+    threshold: 50,
+  });
+  assert.equal(unsafeNeverAutoApproves.approve, false);
+
+  const prohibitedSignals = detectDeterministicReportSafetySignals({
+    title: "Suspicious ad",
+    description: "Send UPI Rs 500 via https://bit.ly/freeotp",
+    location: "Gate",
+  });
+  assert.equal(prohibitedSignals.prohibited, true);
+  const blockedByRules = normalizeReportAnalysis(cleanWithBackground, [], prohibitedSignals);
+  assert.equal(blockedByRules.riskLevel, "SUSPICIOUS");
+  assert.ok(blockedByRules.confidenceScore <= 20);
+  assert.equal(evaluateAutoApproval({ aiStatus: "COMPLETED", normalized: blockedByRules, threshold: 50 }).approve, false);
+
+  assert.equal(clampAutoApproveThreshold(undefined), 80);
+  assert.equal(clampAutoApproveThreshold(10), 50);
+  assert.equal(clampAutoApproveThreshold(140), 100);
+  assert.equal(clampAutoApproveThreshold(75), 75);
+
+  const lostHref = buildReportHref({ type: "LOST", title: "Black wallet", color: "Black", location: "Library" });
+  assert.ok(lostHref.startsWith("/report/lost?"));
+  assert.ok(lostHref.includes("title=Black+wallet"));
+  const foundHref = buildReportHref({ type: "FOUND", title: "Water bottle" });
+  assert.ok(foundHref.startsWith("/report/found?"));
 });
 
 test("Deterministic message analyzer flags scam, external URLs, and spam while allowing normal messages", () => {

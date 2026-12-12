@@ -1,15 +1,40 @@
-const labels: Record<string, string> = {
-  PENDING: "Pending",
-  APPROVED: "Accepted · active",
-  REJECTED: "Declined",
-  CANCELLED: "Cancelled",
-  RECOVERED: "Recovered",
-  EXPIRED: "Expired",
-};
+import { getReturnStatusSummary } from "@/lib/claims/return-workflow";
 
-export default function ClaimStatusBadge({ status, custodyStatus }: { status: string; custodyStatus?: string | null }) {
-  if (custodyStatus === "WITH_STEWARD") return <span className="claim-status-badge claim-status-steward">Transferred to Steward</span>;
+export default function ClaimStatusBadge({
+  status,
+  custodyStatus,
+  collectionSharedAt,
+  collectionLocation,
+  handedOverAt,
+  receivedAt,
+}: {
+  status: string;
+  custodyStatus?: string | null;
+  collectionSharedAt?: string | null;
+  collectionLocation?: string | null;
+  handedOverAt?: string | null;
+  receivedAt?: string | null;
+}) {
+  if (custodyStatus === "WITH_STEWARD" && status === "PENDING") {
+    return <span className="claim-status-badge claim-status-steward">With Safe-Keeper</span>;
+  }
   const normalized = status.toUpperCase();
-  const tone = normalized === "RECOVERED" ? "recovered" : normalized === "CANCELLED" || normalized === "REJECTED" ? "cancelled" : normalized === "EXPIRED" ? "expired" : normalized === "APPROVED" ? "approved" : "pending";
-  return <span className={`claim-status-badge claim-status-${tone}`}>{labels[normalized] ?? normalized.toLowerCase().replaceAll("_", " ")}</span>;
+  const tone =
+    normalized === "RECOVERED"
+      ? "recovered"
+      : normalized === "CANCELLED" || normalized === "REJECTED"
+        ? "cancelled"
+        : normalized === "EXPIRED"
+          ? "expired"
+          : normalized === "APPROVED"
+            ? "approved"
+            : "pending";
+  const label = getReturnStatusSummary({
+    status: normalized,
+    collectionSharedAt,
+    collectionLocation,
+    handedOverAt,
+    receivedAt,
+  });
+  return <span className={`claim-status-badge claim-status-${tone}`}>{label}</span>;
 }

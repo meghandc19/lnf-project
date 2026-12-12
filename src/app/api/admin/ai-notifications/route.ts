@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { handleApiError } from "@/lib/api/handle-error";
-import { retryObservationAnalysis } from "@/lib/ai/analysis";
+import { getAutoApproveThreshold, retryObservationAnalysis, setAutoApproveThreshold } from "@/lib/ai/analysis";
 import { requireAdmin } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, hashRateLimitKey, rateLimitResponse } from "@/lib/security/rate-limit";
@@ -13,6 +13,7 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("mark_unreviewed"), observationId: z.string().min(1).max(128) }),
   z.object({ action: z.literal("retry"), observationId: z.string().min(1).max(128) }),
   z.object({ action: z.literal("retry_all_failed") }),
+  z.object({ action: z.literal("set_threshold"), threshold: z.number().int().min(50).max(100) }),
 ]);
 
 export async function GET(request: Request) {
@@ -28,6 +29,8 @@ export async function GET(request: Request) {
         : {}),
       ...(filter === "unreviewed"
         ? { reviewedByAdmin: false }
+        : filter === "auto_approved"
+          ? { autoApproved: true }
         : filter === "warnings"
           ? { riskLevel: { in: ["NEEDS_REVIEW", "SUSPICIOUS"] as ("NEEDS_REVIEW" | "SUSPICIOUS")[] } }
           : filter === "failed"
@@ -35,7 +38,7 @@ export async function GET(request: Request) {
             : {}),
     };
 
-    const [observations, totalUnreviewed, attentionCount] = await Promise.all([
+    const [observations, totalUnreviewed, attentionCount, threshold] = await Promise.all([
       prisma.aiObservation.findMany({
         where,
         orderBy: [{ reviewedByAdmin: "asc" }, { analyzedAt: "desc" }],
@@ -48,6 +51,7 @@ export async function GET(request: Request) {
       prisma.aiObservation.count({
         where: { reviewedByAdmin: false, riskLevel: { in: ["NEEDS_REVIEW", "SUSPICIOUS"] } },
       }),
+      getAutoApproveThreshold(),
     ]);
 
     const lostIds = observations.filter((o) => o.targetType === "LOST_ITEM").map((o) => o.targetId);
@@ -204,7 +208,7 @@ export async function GET(request: Request) {
     });
 
     return Response.json(
-      { ok: true, totalUnreviewed, attentionCount, items },
+      { ok: true, totalUnreviewed, attentionCount, threshold, items },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error) {
@@ -253,6 +257,11 @@ export async function POST(request: Request) {
         await retryObservationAnalysis(row.id).catch(() => undefined);
       }
       return Response.json({ ok: true, retried: failed.length });
+    }
+
+    if (parsed.data.action === "set_threshold") {
+      const saved = await setAutoApproveThreshold(parsed.data.threshold, admin.id);
+      return Response.json({ ok: true, threshold: saved });
     }
 
     return Response.json({ message: "Unsupported action." }, { status: 400 });

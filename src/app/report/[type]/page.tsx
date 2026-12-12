@@ -8,11 +8,34 @@ import styles from "./ReportPage.module.css";
 
 export default async function ReportPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ type: string }>;
+  searchParams?: Promise<{
+    title?: string;
+    category?: string;
+    color?: string;
+    brand?: string;
+    location?: string;
+    description?: string;
+    occurredAt?: string;
+  }>;
 }) {
   const { type } = await params;
   if (type !== "lost" && type !== "found") notFound();
+
+  const resolvedQuery = await searchParams;
+  const initialDraft = resolvedQuery
+    ? {
+        title: resolvedQuery.title?.slice(0, 100),
+        category: resolvedQuery.category?.slice(0, 60),
+        color: resolvedQuery.color?.slice(0, 80),
+        brand: resolvedQuery.brand?.slice(0, 100),
+        location: resolvedQuery.location?.slice(0, 180),
+        description: resolvedQuery.description?.slice(0, 2000),
+        occurredAt: resolvedQuery.occurredAt?.slice(0, 32),
+      }
+    : undefined;
 
   const isLost = type === "lost";
   let user = null;
@@ -40,7 +63,7 @@ export default async function ReportPage({
             Upload a genuine photo of the found item. Do not upload AI-generated or misleading images.
           </p>
         </div>}
-        {canReport ? <section className={`report-card${isLost ? " report-card-lost" : ""}`}><ReportForm type={isLost ? "LOST" : "FOUND"} /></section> : (
+        {canReport ? <section className={`report-card${isLost ? " report-card-lost" : ""}`}><ReportForm type={isLost ? "LOST" : "FOUND"} initialDraft={initialDraft} /></section> : (
           <section className="empty-state report-state">
             <span className="empty-symbol" aria-hidden="true">✳</span>
             <p className="eyebrow">{user ? "One more step" : "Sign in to report"}</p>

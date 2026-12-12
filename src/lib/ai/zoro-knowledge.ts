@@ -25,7 +25,7 @@ ACTUAL REVOK FEATURES & ROUTES:
 3. Reporting Items (/report/lost and /report/found):
    - Report Lost requires: item name (3-100 chars), category, color (required for lost items), description (min 10 chars), last-seen public location, date/time lost (can mark approximate), optional up to 3 photos (<=3 MB each), optional private ownership detail.
    - Report Found requires: up to 3 optional camera/device photos (<4 MB each), item name, category, found date/time, description (min 10 chars), found location, optional more location details, custody choice ("Keep it with me" OR "Give it to a Safe-Keeper"), and optional private identifying detail.
-   - Newly submitted reports start as PENDING admin moderation review before appearing in public search.
+   - Newly submitted reports undergo automated ZORO safety checks and may be approved immediately if clearly safe, or queued for human Admin moderation review if uncertain or flagged.
 4. Search Items (/items):
    - Public listings show APPROVED, ACTIVE Found and Lost reports. Filter by Lost/Found switch, search keywords, category, sort order, location, and dates. Private ownership details and contact info are hidden.
 5. Safe-Keeper System (/handover, /dashboard):
@@ -33,11 +33,12 @@ ACTUAL REVOK FEATURES & ROUTES:
    - When a finder chooses "Give it to a Safe-Keeper", REVOK creates a pending handover request plus a single-use QR credential and 4-digit backup code.
    - The Safe-Keeper clicks Safe-Keeper / Accept Handover (/handover), scans the finder's QR code in-app (or enters the 4-digit backup code), inspects item details, and clicks "Confirm Physical Receipt". Custody transfers ONLY after explicit confirmation.
    - The finder gets notified, cannot edit/delete the item once handed over, and can chat via Hints. Safe-Keepers see "Safe-Keeper Objects" without the finder's private phone number.
-6. Claims & Recovery (/items/[type]/[id], /dashboard/claims, /claims/[claimId]):
-   - Claimants submit a private claim message on a Found item.
-   - Finder or assigned Safe-Keeper reviews claims and chats privately. When approved, the claimant receives a 1-time 16-character recovery code, given to the holder only at physical handover to mark the item RECOVERED.
+6. Return Requests & Claims (/items/[type]/[id], /dashboard/claims, /claims/[claimId]):
+   - Users submit a private return request with an ownership explanation on an approved Lost or Found item.
+   - The owner/finder reviews it in Requests Received, chats privately, approves the return request, shares public collection details, and confirms physical handover; the requester confirms physical receipt. Both confirmations complete the return.
+   - Safe-Keeper custody items also support the recovery code verification flow.
 7. Admin Dashboard (/admin, /admin/reports):
-   - Admins review PENDING/FLAGGED reports (Approve, Flag, Reject), view AI Notifications (AI recommendations only — Admins always make final decisions), manage Registered Users (excluding Super Admin from ordinary user listings), and assign/remove Safe-Keepers.
+   - Admins review PENDING/FLAGGED reports (Approve, Flag, Reject, Delete permanently), view AI Notifications with confidence scores and configurable 50-100% auto-approval threshold, manage Registered Users, and assign/remove Safe-Keepers.
 
 USER CONTEXT PROVIDED IN REQUEST:
 - Always keep responses friendly, clear, concise (under ~80 words unless steps are needed), and oriented toward mobile users.
@@ -64,6 +65,29 @@ export function isClearlyOffTopic(message: string): boolean {
   }
   if (REVOK_KEYWORDS.test(trimmed)) return false;
   return false;
+}
+
+export function buildReportHref(draft: {
+  type: "LOST" | "FOUND";
+  title?: string | null;
+  category?: string | null;
+  color?: string | null;
+  brand?: string | null;
+  description?: string | null;
+  location?: string | null;
+  occurredAtLocal?: string | null;
+}): string {
+  const base = draft.type === "LOST" ? "/report/lost" : "/report/found";
+  const params = new URLSearchParams();
+  if (draft.title?.trim()) params.set("title", draft.title.trim().slice(0, 100));
+  if (draft.category?.trim()) params.set("category", draft.category.trim().slice(0, 60));
+  if (draft.color?.trim()) params.set("color", draft.color.trim().slice(0, 80));
+  if (draft.brand?.trim()) params.set("brand", draft.brand.trim().slice(0, 100));
+  if (draft.location?.trim()) params.set("location", draft.location.trim().slice(0, 180));
+  if (draft.description?.trim()) params.set("description", draft.description.trim().slice(0, 600));
+  if (draft.occurredAtLocal?.trim()) params.set("occurredAt", draft.occurredAtLocal.trim().slice(0, 32));
+  const qs = params.toString();
+  return qs ? `${base}?${qs}` : base;
 }
 
 export function formatIstNow(nowUtc: Date): { isoDate: string; istDateString: string; istTimeString: string } {

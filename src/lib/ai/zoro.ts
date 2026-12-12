@@ -4,12 +4,15 @@ import { normalizeSearchText, searchRelevance, searchTokenVariants } from "../it
 import { prisma } from "../prisma";
 import { callGeminiJson, wrapUntrustedBlock } from "./gemini";
 import {
+  buildReportHref,
   formatIstNow,
   isClearlyOffTopic,
   REVOK_SYSTEM_KNOWLEDGE,
   resolveRelativeDateIst,
   ZORO_OFF_TOPIC_REPLY,
 } from "./zoro-knowledge";
+
+export { buildReportHref };
 
 export const ALLOWED_ZORO_ROUTES = new Set([
   "/",
@@ -48,6 +51,7 @@ export type ZoroSearchResultItem = {
   title: string;
   category: string;
   location: string;
+  status: string;
   occurredAt: string;
   imageUrl: string | null;
 };
@@ -110,9 +114,17 @@ export function sanitizeNavigationHref(rawPath: string | null | undefined, userR
   return null;
 }
 
-export async function searchApprovedItems(query: string, type: "FOUND" | "LOST"): Promise<ZoroSearchResultItem[]> {
+export async function searchApprovedItems(
+  query: string,
+  type: "FOUND" | "LOST",
+  limit = 3,
+): Promise<ZoroSearchResultItem[]> {
   const normalized = normalizeSearchText(query);
-  const tokens = normalized.split(" ").filter((t) => t.length >= 2).slice(0, 6);
+  const stopWords = new Set(["lost", "found", "my", "the", "near", "at", "in", "on", "a", "an", "and", "yesterday", "today", "cannot", "find", "missing", "help", "report", "item"]);
+  const tokens = normalized
+    .split(" ")
+    .filter((t) => t.length >= 2 && !stopWords.has(t))
+    .slice(0, 6);
   const filters = tokens.map((token) => {
     const variants = searchTokenVariants(token);
     return {
@@ -121,6 +133,7 @@ export async function searchApprovedItems(query: string, type: "FOUND" | "LOST")
         { description: { contains: v, mode: "insensitive" as const } },
         { brand: { contains: v, mode: "insensitive" as const } },
         { color: { contains: v, mode: "insensitive" as const } },
+        { location: { contains: v, mode: "insensitive" as const } },
         { category: { name: { contains: v, mode: "insensitive" as const } } },
       ]),
     };
@@ -132,6 +145,9 @@ export async function searchApprovedItems(query: string, type: "FOUND" | "LOST")
     moderation: "APPROVED" as const,
     ...(filters.length ? { AND: filters } : {}),
   };
+
+  const maxResults = Math.max(1, Math.min(3, limit));
+  const rankingQuery = tokens.join(" ") || query;
 
   if (type === "FOUND") {
     const rows = await prisma.foundItem.findMany({
@@ -146,24 +162,26 @@ export async function searchApprovedItems(query: string, type: "FOUND" | "LOST")
         subcategory: true,
         description: true,
         location: true,
+        status: true,
         foundAt: true,
         category: { select: { name: true } },
         images: { take: 1, select: { url: true } },
       },
     });
-    const ranked = query.trim()
+    const ranked = rankingQuery.trim()
       ? [...rows].sort(
           (a, b) =>
-            searchRelevance(query, [b.title, b.brand, b.color, b.category.name, b.description, b.subcategory]) -
-            searchRelevance(query, [a.title, a.brand, a.color, a.category.name, a.description, a.subcategory]),
+            searchRelevance(rankingQuery, [b.title, b.brand, b.color, b.category.name, b.description, b.subcategory, b.location]) -
+            searchRelevance(rankingQuery, [a.title, a.brand, a.color, a.category.name, a.description, a.subcategory, a.location]),
         )
       : rows;
-    return ranked.slice(0, 5).map((item) => ({
+    return ranked.slice(0, maxResults).map((item) => ({
       id: item.id,
       type: "FOUND",
       title: item.title,
       category: item.category.name,
       location: item.location,
+      status: item.status,
       occurredAt: item.foundAt.toISOString(),
       imageUrl: item.images[0]?.url ?? null,
     }));
@@ -181,24 +199,26 @@ export async function searchApprovedItems(query: string, type: "FOUND" | "LOST")
       subcategory: true,
       description: true,
       location: true,
+      status: true,
       lostAt: true,
       category: { select: { name: true } },
       images: { take: 1, select: { url: true } },
     },
   });
-  const ranked = query.trim()
+  const ranked = rankingQuery.trim()
     ? [...rows].sort(
         (a, b) =>
-          searchRelevance(query, [b.title, b.brand, b.color, b.category.name, b.description, b.subcategory]) -
-          searchRelevance(query, [a.title, a.brand, a.color, a.category.name, a.description, a.subcategory]),
+          searchRelevance(rankingQuery, [b.title, b.brand, b.color, b.category.name, b.description, b.subcategory, b.location]) -
+          searchRelevance(rankingQuery, [a.title, a.brand, a.color, a.category.name, a.description, a.subcategory, a.location]),
       )
     : rows;
-  return ranked.slice(0, 5).map((item) => ({
+  return ranked.slice(0, maxResults).map((item) => ({
     id: item.id,
     type: "LOST",
     title: item.title,
     category: item.category.name,
     location: item.location,
+    status: item.status,
     occurredAt: item.lostAt.toISOString(),
     imageUrl: item.images[0]?.url ?? null,
   }));
@@ -294,10 +314,10 @@ INSTRUCTIONS:
 Return ONLY valid JSON matching:
 {
   "intent": "search" | "report" | "revok_help" | "navigate" | "off_topic" | "clarify",
-  "reply": string (helpful, concise REVOK answer; never invent facts; ask for ONE or TWO missing report fields if intent="report"),
-  "searchQuery": string | null (if intent="search", concise search terms like "black wallet"),
-  "searchType": "FOUND" | "LOST" | null (default "FOUND" when user asks "any ... found?"),
-  "navigationPath": string | null (e.g. "/report/lost", "/report/found", "/items", "/dashboard", "/dashboard?view=found", "/dashboard/claims", "/profile", "/handover", "/how-it-works"),
+  "reply": string (helpful, concise REVOK answer; never claim a match is exact without verification; if intent="report" and essential details like color or location are missing, ask at most 1-2 short clarifying questions; never say a report was auto-submitted),
+  "searchQuery": string | null (concise search terms like "black wallet" whenever the user mentions an item),
+  "searchType": "FOUND" | "LOST" | null (when user lost an item or asks "any ... found?", use "FOUND"; when user found an item and wants to check lost reports, use "LOST"),
+  "navigationPath": string | null (e.g. "/items", "/dashboard", "/dashboard?view=found", "/dashboard/claims", "/profile", "/handover", "/how-it-works" — do NOT set navigationPath to /report/lost or /report/found because REVOK builds the reporting button separately),
   "navigationLabel": string | null,
   "reportDraft": {
     "type": "LOST" | "FOUND",
@@ -312,7 +332,7 @@ Return ONLY valid JSON matching:
     "custodyStatus": "WITH_FINDER" | "HANDOVER_PENDING" | null
   } | null
 }
-For "report": preserve already collected fields from CURRENT ACTIVE DRAFT and merge new fields from LATEST USER MESSAGE. Ask only for missing required fields. If date reference is ambiguous, ask user to clarify and keep occurredAtLocal null.
+For "report": preserve already collected fields from CURRENT ACTIVE DRAFT and merge new fields from LATEST USER MESSAGE. Ask at most 1-2 short clarifying questions if essential info (like item color or location) is missing; do not repeatedly question users if they already answered 2 follow-ups. If date reference is ambiguous, keep occurredAtLocal null.
 If user asks an unrelated general/math/joke/coding/entertainment question, set intent="off_topic" and reply with "${ZORO_OFF_TOPIC_REPLY}".
 `.trim();
 
@@ -325,29 +345,43 @@ If user asks an unrelated general/math/joke/coding/entertainment question, set i
   });
 
   if (!geminiResult.ok) {
-    // Graceful fallback so search & REVOK help still work when free-tier quota is temporarily exhausted
-    const searchLook = /\b(any|find|search|found|lost|wallet|bag|bottle|phone|key|keys|card|watch|earbud|laptop|umbrella|glasses|book|ring)\b/i.test(message);
+    // Graceful fallback so search & conversational reporting still work when free-tier quota is temporarily exhausted
+    const searchLook = /\b(any|find|search|found|lost|wallet|bag|bottle|phone|key|keys|card|watch|earbud|laptop|umbrella|glasses|book|ring|id)\b/i.test(message);
     if (searchLook) {
-      const targetType: "FOUND" | "LOST" = /\b(lost)\b/i.test(message) && !/\bfound\b/i.test(message) ? "LOST" : "FOUND";
-      const matches = await searchApprovedItems(message, targetType);
+      const userDescribingFound = /\b(i\s+found|found\s+a|found\s+an|found\s+this|picked\s+up)\b/i.test(message);
+      const userDescribingLost = /\b(i\s+lost|lost\s+my|cannot\s+find|can't\s+find|missing)\b/i.test(message);
+      const reportType: "LOST" | "FOUND" = userDescribingFound ? "FOUND" : "LOST";
+      const searchType: "FOUND" | "LOST" = userDescribingFound ? "LOST" : "FOUND";
+      const matches = await searchApprovedItems(message, searchType, 3);
+      const draft: ZoroReportDraft = {
+        type: reportType,
+        title: input.existingDraft?.title ?? null,
+        category: input.existingDraft?.category ?? null,
+        color: input.existingDraft?.color ?? null,
+        brand: input.existingDraft?.brand ?? null,
+        location: input.existingDraft?.location ?? null,
+        description: input.existingDraft?.description ?? message.slice(0, 300),
+        occurredAtLocal: relativeDate.occurredAtLocal ?? input.existingDraft?.occurredAtLocal ?? null,
+        occurredAtApproximate: relativeDate.approximate,
+      };
+      const reportHref = buildReportHref(draft);
+      const reportLabel = reportType === "LOST" ? "Report Lost Item" : "Report Found Item";
       return {
         ok: true,
-        intent: "search",
+        intent: userDescribingFound || userDescribingLost ? "report" : "search",
         reply: matches.length
-          ? `${geminiResult.reason === "quota_exhausted" ? "ZORO AI is temporarily at free quota, so I ran a direct REVOK search. " : ""}Here ${matches.length === 1 ? "is a matching report" : `are ${matches.length} matching reports`}:`
-          : `${geminiResult.reason === "quota_exhausted" ? "ZORO AI is temporarily unavailable, and a direct search found no matching approved reports yet. " : "No matching approved reports were found. "}You can check Search Items or create a ${targetType === "FOUND" ? "Lost" : "Found"} report.`,
+          ? `Here ${matches.length === 1 ? "is a possible matching report" : `are up to ${matches.length} possible matching reports`}. Please open a listing to verify details before submitting a request.`
+          : `No matching items found. Report your ${reportType === "LOST" ? "lost" : "found"} item using the button below.`,
         matches,
         navigation: [
-          { label: "Search Items", href: `/items?q=${encodeURIComponent(message.slice(0, 60))}&type=${targetType}` },
-          { label: targetType === "FOUND" ? "Report Lost Item" : "Report Found Item", href: targetType === "FOUND" ? "/report/lost" : "/report/found" },
+          ...(matches.length ? [{ label: "See all in Search Items", href: `/items?q=${encodeURIComponent(message.slice(0, 60))}&type=${searchType}` }] : []),
+          { label: reportLabel, href: reportHref },
         ],
-        reportDraft: input.existingDraft
-          ? {
-              ...input.existingDraft,
-              missingFields: getMissingReportFields(input.existingDraft),
-              readyToConfirm: getMissingReportFields(input.existingDraft).length === 0,
-            }
-          : null,
+        reportDraft: {
+          ...draft,
+          missingFields: getMissingReportFields(draft),
+          readyToConfirm: getMissingReportFields(draft).length === 0,
+        },
         modelUsed: null,
         aiUnavailable: true,
       };
@@ -366,8 +400,8 @@ If user asks an unrelated general/math/joke/coding/entertainment question, set i
       matches: [],
       navigation: [
         { label: "Search Items", href: "/items" },
-        { label: "Report Lost", href: "/report/lost" },
-        { label: "Report Found", href: "/report/found" },
+        { label: "Report Lost Item", href: "/report/lost" },
+        { label: "Report Found Item", href: "/report/found" },
       ],
       reportDraft: null,
       modelUsed: null,
@@ -388,34 +422,8 @@ If user asks an unrelated general/math/joke/coding/entertainment question, set i
     };
   }
 
-  let matches: ZoroSearchResultItem[] = [];
-  if (parsed.intent === "search") {
-    const query = parsed.searchQuery?.trim() || message;
-    const type: "FOUND" | "LOST" = parsed.searchType ?? "FOUND";
-    matches = await searchApprovedItems(query, type);
-  }
-
-  const navigation: Array<{ label: string; href: string }> = [];
-  const safeNav = sanitizeNavigationHref(parsed.navigationPath, userRole);
-  if (safeNav) {
-    navigation.push({ label: parsed.navigationLabel?.trim() || "Open page", href: safeNav });
-  }
-  if (parsed.intent === "search") {
-    const type: "FOUND" | "LOST" = parsed.searchType ?? "FOUND";
-    const query = parsed.searchQuery?.trim() || "";
-    const searchHref = query ? `/items?q=${encodeURIComponent(query)}&type=${type}` : `/items?type=${type}`;
-    if (!navigation.some((n) => n.href.startsWith("/items"))) {
-      navigation.push({ label: "See all results in Search", href: searchHref });
-    }
-    if (!matches.length) {
-      navigation.push({
-        label: type === "FOUND" ? "Create Lost Report" : "Create Found Report",
-        href: type === "FOUND" ? "/report/lost" : "/report/found",
-      });
-    }
-  }
-
   let reportDraft: ZoroResponsePayload["reportDraft"] = null;
+  let mergedDraft: ZoroReportDraft | null = null;
   if (parsed.intent === "report" && parsed.reportDraft) {
     const validCategories: readonly string[] =
       parsed.reportDraft.type === "LOST" ? LOST_ITEM_CATEGORIES : ITEM_CATEGORIES;
@@ -429,7 +437,7 @@ If user asks an unrelated general/math/joke/coding/entertainment question, set i
       approximate = approximate || relativeDate.approximate;
     }
 
-    const merged: ZoroReportDraft = {
+    mergedDraft = {
       type: parsed.reportDraft.type,
       title: parsed.reportDraft.title ?? input.existingDraft?.title ?? null,
       category: mergedCategory,
@@ -445,18 +453,78 @@ If user asks an unrelated general/math/joke/coding/entertainment question, set i
           : null,
       privateDetails: input.existingDraft?.privateDetails ?? null,
     };
-    const missingFields = getMissingReportFields(merged);
+    const missingFields = getMissingReportFields(mergedDraft);
     reportDraft = {
-      ...merged,
+      ...mergedDraft,
       missingFields,
       readyToConfirm: missingFields.length === 0,
     };
   }
 
+  let matches: ZoroSearchResultItem[] = [];
+  let effectiveSearchType: "FOUND" | "LOST" = parsed.searchType ?? "FOUND";
+  let effectiveSearchQuery = parsed.searchQuery?.trim() || "";
+
+  if (parsed.intent === "report" && mergedDraft) {
+    effectiveSearchType = mergedDraft.type === "LOST" ? "FOUND" : "LOST";
+    effectiveSearchQuery =
+      effectiveSearchQuery ||
+      [mergedDraft.title, mergedDraft.brand, mergedDraft.color, mergedDraft.category, mergedDraft.location]
+        .filter((part): part is string => Boolean(part && part.trim()))
+        .join(" ") ||
+      message;
+    matches = await searchApprovedItems(effectiveSearchQuery, effectiveSearchType, 3);
+  } else if (parsed.intent === "search") {
+    effectiveSearchQuery = effectiveSearchQuery || message;
+    matches = await searchApprovedItems(effectiveSearchQuery, effectiveSearchType, 3);
+  }
+
+  const navigation: Array<{ label: string; href: string }> = [];
+  const safeNav = sanitizeNavigationHref(parsed.navigationPath, userRole);
+  if (safeNav && !(parsed.intent === "report" && (safeNav === "/report/lost" || safeNav === "/report/found"))) {
+    navigation.push({ label: parsed.navigationLabel?.trim() || "Open page", href: safeNav });
+  }
+  if (parsed.intent === "search") {
+    const searchHref = effectiveSearchQuery
+      ? `/items?q=${encodeURIComponent(effectiveSearchQuery)}&type=${effectiveSearchType}`
+      : `/items?type=${effectiveSearchType}`;
+    if (!navigation.some((n) => n.href.startsWith("/items"))) {
+      navigation.push({ label: "See all results in Search", href: searchHref });
+    }
+    if (!matches.length) {
+      navigation.push({
+        label: effectiveSearchType === "FOUND" ? "Report Lost Item" : "Report Found Item",
+        href: effectiveSearchType === "FOUND" ? "/report/lost" : "/report/found",
+      });
+    }
+  } else if (parsed.intent === "report" && mergedDraft) {
+    if (matches.length) {
+      navigation.push({
+        label: "See all results in Search",
+        href: `/items?q=${encodeURIComponent(effectiveSearchQuery.slice(0, 80))}&type=${effectiveSearchType}`,
+      });
+    }
+    navigation.push({
+      label: mergedDraft.type === "LOST" ? "Report Lost Item" : "Report Found Item",
+      href: buildReportHref(mergedDraft),
+    });
+  }
+
+  let finalReply = parsed.reply;
+  if (parsed.intent === "report" && mergedDraft && matches.length === 0) {
+    const noMatchPhrase =
+      mergedDraft.type === "LOST"
+        ? "No matching items found. Report your lost item."
+        : "No matching items found. Report your found item.";
+    if (!/no matching/i.test(finalReply)) {
+      finalReply = `${noMatchPhrase} ${finalReply}`.trim();
+    }
+  }
+
   return {
     ok: true,
     intent: parsed.intent,
-    reply: parsed.reply,
+    reply: finalReply,
     matches,
     navigation,
     reportDraft,

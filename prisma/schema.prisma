@@ -256,6 +256,7 @@ model LostItem {
   matches      Match[]
   claims       Claim[]
   reportMessages ReportMessage[]
+  userReports  UserReport[]
   notifications Notification[]
 }
 
@@ -357,6 +358,14 @@ model Claim {
   recoveryCodeUsedAt DateTime?
   recoveryCodeIssuedAt DateTime?
   recoveredAt DateTime?
+  collectionLocation String? @db.VarChar(180)
+  collectionInstructions String? @db.VarChar(500)
+  collectionSharedAt DateTime?
+  approvedAt DateTime?
+  handedOverAt DateTime?
+  handedOverById String?
+  receivedAt DateTime?
+  receivedById String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -369,6 +378,7 @@ model Claim {
   notifications Notification[]
 
   @@index([foundItemId, status])
+  @@index([lostItemId, status])
   @@index([userId, status])
 }
 
@@ -555,7 +565,8 @@ model UserReport {
   reporterId String
   reportedUserId String
   claimId String
-  foundItemId String
+  foundItemId String?
+  lostItemId String?
   reason String
   description String @db.VarChar(3000)
   adminDecision String?
@@ -567,7 +578,8 @@ model UserReport {
   reportedUser User @relation("UserReportReported", fields: [reportedUserId], references: [id])
   reviewer User? @relation("UserReportReviewer", fields: [reviewedBy], references: [id])
   claim Claim @relation(fields: [claimId], references: [id])
-  foundItem FoundItem @relation(fields: [foundItemId], references: [id])
+  foundItem FoundItem? @relation(fields: [foundItemId], references: [id])
+  lostItem LostItem? @relation(fields: [lostItemId], references: [id])
 
   @@unique([reporterId, claimId])
   @@index([createdAt])
@@ -637,6 +649,9 @@ model AiObservation {
   duplicateMatches       Json?
   modelUsed              String?      @db.VarChar(80)
   errorMessage           String?
+  confidenceScore        Int?
+  autoApproved           Boolean      @default(false)
+  decisionReason         String?
   reviewedByAdmin        Boolean      @default(false)
   analyzedAt             DateTime     @default(now())
   updatedAt              DateTime     @updatedAt
@@ -646,4 +661,11 @@ model AiObservation {
   @@unique([targetType, targetId])
   @@index([reviewedByAdmin, riskLevel, analyzedAt])
   @@index([targetType, analyzedAt])
+}
+
+model SystemSetting {
+  key       String   @id
+  value     String
+  updatedBy String?
+  updatedAt DateTime @updatedAt
 }

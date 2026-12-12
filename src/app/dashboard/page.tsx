@@ -24,8 +24,26 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
   const [lostCount, foundCount, sentClaims, receivedClaims, sentHints, recommendedMatches, friendsCount, pendingFriendRequests] = await Promise.all([
     prisma.lostItem.count({ where: { userId: user.id, deletedAt: null } }),
     prisma.foundItem.count({ where: { userId: user.id, deletedAt: null } }),
-    prisma.claim.count({ where: { userId: user.id, foundItemId: { not: null }, foundItem: { userId: { not: user.id } }, conversation: participant } }),
-    prisma.claim.count({ where: { foundItem: { userId: user.id }, userId: { not: user.id }, conversation: participant } }),
+    prisma.claim.count({
+      where: {
+        userId: user.id,
+        conversation: participant,
+        OR: [
+          { foundItem: { is: { userId: { not: user.id } } } },
+          { lostItem: { is: { userId: { not: user.id } } } },
+        ],
+      },
+    }),
+    prisma.claim.count({
+      where: {
+        userId: { not: user.id },
+        conversation: participant,
+        OR: [
+          { foundItem: { is: { OR: [{ userId: user.id }, { custodianId: user.id }] } } },
+          { lostItem: { is: { userId: user.id } } },
+        ],
+      },
+    }),
     prisma.reportMessage.findMany({ where: { senderId: user.id, parentMessageId: null, kind: "HINT" }, orderBy: { createdAt: "desc" }, take: 50, include: { sender: { select: { name: true } }, replies: { orderBy: { createdAt: "asc" }, take: 100, include: { sender: { select: { name: true } } } }, lostItem: { select: { id: true, title: true, deletedAt: true } }, foundItem: { select: { id: true, title: true, deletedAt: true } } } }),
     getRecommendedMatchesForUser(user.id).catch(() => []),
     prisma.friendship.count({ where: { status: "ACCEPTED", OR: [{ requesterId: user.id }, { recipientId: user.id }] } }),
@@ -111,7 +129,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
     <section className="dashboard-stats" aria-label="Your account activity">
       <Link href="/dashboard?view=lost" aria-label={`${lostCount} lost reports`}><span>Lost Reports</span><strong>{lostCount}</strong><small>View lost →</small></Link>
       <Link href="/dashboard?view=found" aria-label={`${foundCount} found reports`}><span>Found Reports</span><strong>{foundCount}</strong><small>View found →</small></Link>
-      <Link href="/dashboard/claims?view=sent" aria-label={`${claimCount} claim requests`}><span>Claims</span><strong>{claimCount}</strong><small>Open claims →</small></Link>
+      <Link href="/dashboard/claims?view=received" aria-label={`${claimCount} return requests (${receivedClaims} received, ${sentClaims} sent)`}><span>Return Requests</span><strong>{claimCount}</strong><small>{receivedClaims} received · {sentClaims} sent →</small></Link>
       <Link href="/friends" aria-label={`${friendsCount} friends, ${pendingFriendRequests} pending requests`}><span>Friend Circle</span><strong>{friendsCount}</strong><small>{pendingFriendRequests > 0 ? `${pendingFriendRequests} pending →` : "Manage friends →"}</small></Link>
     </section>
     <nav className="dashboard-shortcuts" aria-label="Quick actions">
@@ -120,7 +138,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
       <Link className="button button-outline" href="/items">Search Items</Link>
       <Link className="button button-outline" href="/friends">Friends{pendingFriendRequests > 0 ? ` (${pendingFriendRequests})` : ""}</Link>
       <Link className="button button-outline" href="/profile#inventory-title">My Inventory</Link>
-      <Link className="button button-outline" href="/dashboard/claims">Claims</Link>
+      <Link className="button button-outline" href="/dashboard/claims">Return Requests</Link>
       {user.role === "REVOK_STEWARD" && <Link className="button button-outline" href="/handover">Safe-Keeper Desk</Link>}
     </nav>
     <RecommendedMatchesSection matches={recommendedMatches} variant="dashboard" />

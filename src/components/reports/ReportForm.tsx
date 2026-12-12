@@ -311,11 +311,34 @@ function CameraCapture({
   );
 }
 
-export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
+export type ReportInitialDraft = {
+  title?: string;
+  category?: string;
+  color?: string;
+  brand?: string;
+  location?: string;
+  description?: string;
+  occurredAt?: string;
+};
+
+export default function ReportForm({
+  type,
+  initialDraft,
+}: {
+  type: "LOST" | "FOUND";
+  initialDraft?: ReportInitialDraft;
+}) {
   const isLost = type === "LOST";
   const maxImages = isLost ? MAX_LOST_PHOTOS : MAX_FOUND_PHOTOS;
+  const validCategories: readonly string[] = isLost ? LOST_ITEM_CATEGORIES : ITEM_CATEGORIES;
+  const initialCategory =
+    initialDraft?.category && validCategories.includes(initialDraft.category) ? initialDraft.category : "";
+  const initialOccurredAt =
+    initialDraft?.occurredAt && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(initialDraft.occurredAt)
+      ? initialDraft.occurredAt.slice(0, 16)
+      : localDateTimeValue();
 
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useState(initialCategory);
   const [photos, setPhotos] = useState<ReportPhotoEntry[]>([]);
   const photosRef = useRef<ReportPhotoEntry[]>([]);
   const [croppingPhotoId, setCroppingPhotoId] = useState<string | null>(null);
@@ -533,7 +556,7 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
       setSubmitted(true);
       setSubmittedReportId(typeof result.report?.id === "string" ? result.report.id : "");
       if (result.handover) setSubmittedHandover(result.handover);
-      setMessage(`Your ${isLost ? "lost" : "found"} report was submitted successfully. It will appear on your dashboard while it is reviewed.`);
+      setMessage(`Your ${isLost ? "lost" : "found"} report was submitted successfully. It is undergoing automated safety review and will appear in Search Items once approved.`);
     } catch {
       setMessage("We couldn’t reach REVOK. Your details are still on this page; please try again.");
     } finally {
@@ -693,7 +716,7 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
             </div>
             <label className="auth-field">
               <span>Item name <span className="report-required">Required</span></span>
-              <input name="title" required minLength={3} maxLength={100} placeholder="e.g. Green backpack" />
+              <input name="title" required minLength={3} maxLength={100} defaultValue={initialDraft?.title ?? ""} placeholder="e.g. Green backpack" />
             </label>
             <label className="auth-field">
               <span>Category <span className="report-required">Required</span></span>
@@ -713,11 +736,11 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
             <div className="report-field-grid">
               <label className="auth-field">
                 <span>Brand <small>(optional)</small></span>
-                <input name="brand" maxLength={100} placeholder="Brand or maker" />
+                <input name="brand" maxLength={100} defaultValue={initialDraft?.brand ?? ""} placeholder="Brand or maker" />
               </label>
               <label className="auth-field">
                 <span>Colour <span className="report-required">Required</span></span>
-                <input name="color" maxLength={80} placeholder="Main colour" required />
+                <input name="color" maxLength={80} defaultValue={initialDraft?.color ?? ""} placeholder="Main colour" required />
               </label>
             </div>
           </section>
@@ -736,6 +759,7 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
                 minLength={10}
                 maxLength={2000}
                 rows={1}
+                defaultValue={initialDraft?.description ?? ""}
                 placeholder="Visible marks or key details…"
                 onInput={(event) => autoSizeTextarea(event.currentTarget)}
               />
@@ -754,6 +778,7 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
                 required
                 minLength={3}
                 maxLength={180}
+                defaultValue={initialDraft?.location ?? ""}
                 placeholder="e.g. KVG College Library, C Block"
               />
               <small className="report-field-help">Enter a public place or landmark, not your home address.</small>
@@ -764,7 +789,7 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
                 name="occurredAt"
                 type="datetime-local"
                 max={localDateTimeValue()}
-                defaultValue={localDateTimeValue()}
+                defaultValue={initialOccurredAt}
                 required
               />
               <span className="report-checkbox-row">
@@ -818,21 +843,21 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
             </div>
             <label className="auth-field">
               <span>Item name <span className="report-required">Required</span></span>
-              <input name="title" required minLength={3} maxLength={100} placeholder="e.g. Black water bottle" />
+              <input name="title" required minLength={3} maxLength={100} defaultValue={initialDraft?.title ?? ""} placeholder="e.g. Black water bottle" />
             </label>
             <div className="report-field-grid">
               <label className="auth-field">
                 <span>Brand <small>(optional)</small></span>
-                <input name="brand" maxLength={100} placeholder="Brand or maker" />
+                <input name="brand" maxLength={100} defaultValue={initialDraft?.brand ?? ""} placeholder="Brand or maker" />
               </label>
               <label className="auth-field">
                 <span>Colour <small>(optional)</small></span>
-                <input name="color" maxLength={80} placeholder="Main colour" />
+                <input name="color" maxLength={80} defaultValue={initialDraft?.color ?? ""} placeholder="Main colour" />
               </label>
             </div>
             <label className="auth-field">
               <span>Category <span className="report-required">Required</span></span>
-              <select name="category" required defaultValue="">
+              <select name="category" required value={category} onChange={(event) => setCategory(event.target.value)}>
                 <option value="" disabled>Select a category</option>
                 {ITEM_CATEGORIES.map((itemCategory) => (
                   <option key={itemCategory} value={itemCategory}>{itemCategory}</option>
@@ -855,6 +880,7 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
                 minLength={10}
                 maxLength={2000}
                 rows={1}
+                defaultValue={initialDraft?.description ?? ""}
                 placeholder="Visible marks or key details…"
                 onInput={(event) => autoSizeTextarea(event.currentTarget)}
               />
@@ -874,6 +900,7 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
                 required
                 minLength={3}
                 maxLength={180}
+                defaultValue={initialDraft?.location ?? ""}
                 placeholder="e.g. KVG College Library"
               />
             </label>
@@ -883,7 +910,7 @@ export default function ReportForm({ type }: { type: "LOST" | "FOUND" }) {
                 name="occurredAt"
                 type="datetime-local"
                 max={localDateTimeValue()}
-                defaultValue={localDateTimeValue()}
+                defaultValue={initialOccurredAt}
                 required
               />
             </label>
